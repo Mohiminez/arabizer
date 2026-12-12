@@ -54,6 +54,21 @@ final class Source {
         return parts;
     }
 
+    /** يكتب الأصل كملف واحد؛ الأجزاء تنضغط بصيغة APKS. */
+    static void export(File source, java.io.OutputStream out) throws IOException {
+        if (!source.isDirectory()) {
+            Files.copy(source.toPath(), out);
+            return;
+        }
+        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(out)) {
+            for (File part : source.listFiles()) {
+                zip.putNextEntry(new ZipEntry(part.getName()));
+                Files.copy(part.toPath(), zip);
+                zip.closeEntry();
+            }
+        }
+    }
+
     static void delete(File file) {
         File[] children = file.listFiles();
         if (children != null) for (File child : children) delete(child);

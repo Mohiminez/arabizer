@@ -9,11 +9,17 @@ import com.google.mlkit.nl.translate.TranslatorOptions;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /** ترجمة على الجهاز، تشتغل أوفلاين بعد تنزيل اللغة. */
 final class MlKitEngine implements Engine {
     private final Translator translator;
     private final boolean english;
+    private final ExecutorService pool = Executors.newFixedThreadPool(
+            Math.max(2, Math.min(6, Runtime.getRuntime().availableProcessors())));
     private boolean ready;
 
     MlKitEngine(String source) {
@@ -30,22 +36,25 @@ final class MlKitEngine implements Engine {
             Tasks.await(translator.downloadModelIfNeeded(new DownloadConditions.Builder().build()));
             ready = true;
         }
-        List<String> out = new ArrayList<>();
+        // عدة نصوص سوا بدل واحد واحد
+        List<Callable<String>> jobs = new ArrayList<>();
         for (String text : texts) {
-            if (Thread.interrupted()) throw new InterruptedException();
-            try {
-                out.add(Text.offline(text, english, part -> Tasks.await(translator.translate(part))));
-            } catch (InterruptedException e) {
-                throw e;
-            } catch (Exception e) {
-                out.add(null);
-            }
+            jobs.add(() -> {
+                try {
+                    return Text.offline(text, english, part -> Tasks.await(translator.translate(part)));
+                } catch (Exception e) {
+                    return null;
+                }
+            });
         }
+        List<String> out = new ArrayList<>();
+        for (Future<String> done : pool.invokeAll(jobs)) out.add(done.get());
         return out;
     }
 
     @Override
     public void close() {
+        pool.shutdownNow();
         translator.close();
     }
 }

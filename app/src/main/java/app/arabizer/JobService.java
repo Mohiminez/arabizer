@@ -27,6 +27,11 @@ public class JobService extends Service {
     static volatile String status = "";
     static volatile int done, total;
     static volatile String packageName;
+    /** 1 قراءة، 2 ترجمة، 3 توقيع، 4 خلص */
+    static volatile int stage;
+    static volatile String sample = "";
+    static volatile long startedAt, translateStart;
+    static volatile int translateBase = -1;
     private static Thread worker;
 
     static File output(Context c) {
@@ -40,6 +45,13 @@ public class JobService extends Service {
     /** ترجمات آخر تطبيق، للتصدير. */
     static File lastPairs(Context c) {
         return new File(c.getFilesDir(), "last.json");
+    }
+
+    /** نسخة من الأصل: لإعادة البناء بعد التعديل، وللاحتياط قبل المسح. */
+    static File savedSource(Context c) {
+        File dir = new File(c.getFilesDir(), "source");
+        File parts = new File(dir, "parts"), apk = new File(dir, "app.apk");
+        return parts.isDirectory() ? parts : apk.isFile() ? apk : null;
     }
 
     static void cancel() {
@@ -58,13 +70,9 @@ public class JobService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(
+        manager().createNotificationChannel(
                 new NotificationChannel("job", "التعريب", NotificationManager.IMPORTANCE_LOW));
-        Notification notification = new Notification.Builder(this, "job")
-                .setSmallIcon(android.R.drawable.ic_menu_edit)
-                .setContentTitle("معرّب يشتغل…")
-                .build();
+        Notification notification = notification(0, 0);
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         } else {
@@ -73,16 +81,35 @@ public class JobService extends Service {
         if (!running) {
             running = true;
             done = total = 0;
+            stage = 1;
+            sample = "";
+            translateBase = -1;
+            startedAt = System.currentTimeMillis();
             packageName = null;
             Uri uri = intent.getData();
             String app = intent.getStringExtra("package");
-            worker = new Thread(() -> run(uri, app));
+            boolean rebuild = intent.getBooleanExtra("rebuild", false);
+            worker = new Thread(() -> run(uri, app, rebuild));
             worker.start();
         }
         return START_NOT_STICKY;
     }
 
-    private void run(Uri uri, String app) {
+    private NotificationManager manager() {
+        return getSystemService(NotificationManager.class);
+    }
+
+    private Notification notification(int d, int t) {
+        return new Notification.Builder(this, "job")
+                .setSmallIcon(R.drawable.ic_fg)
+                .setContentTitle("معرّب يشتغل…")
+                .setContentText(t > 0 ? "ترجمة " + d + " من " + t : "تجهيز")
+                .setProgress(t, d, t == 0)
+                .setOnlyAlertOnce(true)
+                .build();
+    }
+
+    private void run(Uri uri, String app, boolean rebuild) {
         PowerManager.WakeLock lock = getSystemService(PowerManager.class)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "arabizer:job");
         File work = new File(getCacheDir(), "work");
@@ -92,31 +119,42 @@ public class JobService extends Service {
             work.mkdirs();
             output(this).delete();
             status = "قراءة الملف…";
-            File source = app != null ? Source.fromInstalled(this, app, work)
-                    : Source.fromUri(this, uri, work);
+            File source = rebuild ? savedSource(this) : keepSource(app != null
+                    ? Source.fromInstalled(this, app, work) : Source.fromUri(this, uri, work));
+            if (source == null) throw new IllegalStateException("اختر التطبيق من جديد.");
             boolean gemini = !Settings.of(this).getString("key", "").trim().isEmpty();
             File cacheFile = cacheFile(this, gemini);
             Map<String, String> cache = load(cacheFile);
             File unsigned = new File(work, "unsigned.apk");
             ApkArabizer.Result result;
             try (Engine engine = Settings.engine(this)) {
-                status = "ترجمة… (أول مرة تنزل اللغة)";
+                status = "استخراج النصوص وتجهيز المترجم (أول مرة تنزل اللغة)…";
                 result = ApkArabizer.arabize(source, unsigned, engine, cache,
                         () -> {
                             Map<String, String> keep = new HashMap<>(cache);
                             keep.keySet().removeIf(source_ -> !engine.keep(source_));
                             save(cacheFile, keep);
-                        }, (d, t) -> {
+                        }, (d, t, from, to) -> {
+                            if (translateBase < 0) {
+                                translateBase = d;
+                                translateStart = System.currentTimeMillis();
+                            }
+                            stage = 2;
                             done = d;
                             total = t;
+                            sample = from + "\n⬅ " + (to == null ? "—" : to);
                             status = "ترجمة " + d + " من " + t;
+                            manager().notify(1, notification(d, t));
                         });
             }
-            status = "توقيع الملف…";
+            stage = 3;
+            status = "بناء الملف وتوقيعه…";
             Signer.sign(unsigned, output(this));
             packageName = result.packageName;
             save(lastPairs(this), result.pairs);
-            status = "تم تعريب " + result.translated + " من " + result.total + " نص.";
+            stage = 4;
+            status = "تم ✓ ترجمنا " + result.translated + " من " + result.total
+                    + " نص، وأخذنا " + result.reused + " ترجمة عربية جاهزة من التطبيق.";
         } catch (InterruptedException e) {
             status = "انلغت العملية.";
         } catch (Throwable e) {
@@ -129,6 +167,16 @@ public class JobService extends Service {
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
         }
+    }
+
+    private File keepSource(File source) throws java.io.IOException {
+        File dir = new File(getFilesDir(), "source");
+        Source.delete(dir);
+        dir.mkdirs();
+        File target = new File(dir, source.isDirectory() ? "parts" : "app.apk");
+        if (source.getPath().startsWith(getCacheDir().getPath())) Files.move(source.toPath(), target.toPath());
+        else Files.copy(source.toPath(), target.toPath());
+        return target;
     }
 
     static Map<String, String> load(File file) {

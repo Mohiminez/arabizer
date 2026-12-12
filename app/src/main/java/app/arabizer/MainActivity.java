@@ -2,11 +2,10 @@ package app.arabizer;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
+import android.graphics.Color;
 import android.media.projection.MediaProjectionConfig;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
@@ -15,12 +14,15 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -33,23 +35,23 @@ import java.io.File;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
-import java.util.TreeMap;
+
 
 public class MainActivity extends Activity {
-    private static final int PICK = 1, SAVE = 2, CAPTURE = 3, EXPORT = 4, IMPORT = 5;
+    private static final int PICK = 1, SAVE = 2, CAPTURE = 3, EXPORT = 4, IMPORT = 5, BACKUP = 6;
+    static final String ACTION_OVERLAY = "app.arabizer.OVERLAY";
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    private LinearLayout column;
     private EditText key, model;
-    private Button pick, installed, cancel, install, save, uninstall, overlay;
+    private Button pick, installed, cancel, install, save, uninstall;
     private ProgressBar bar;
-    private TextView status;
+    private TextView status, percent, sample, detail, steps;
+    private LinearLayout progressCard, resultCard;
     private String message = "";
 
     private final Runnable refresh = new Runnable() {
@@ -57,32 +59,187 @@ public class MainActivity extends Activity {
         public void run() {
             boolean running = JobService.running;
             boolean ready = !running && JobService.output(MainActivity.this).exists();
+            int stage = JobService.stage, done = JobService.done, total = JobService.total;
             status.setText(message.isEmpty() ? JobService.status : message);
-            bar.setMax(Math.max(JobService.total, 1));
-            bar.setProgress(JobService.done);
+            status.setVisibility(status.getText().length() > 0 ? View.VISIBLE : View.GONE);
+            progressCard.setVisibility(running ? View.VISIBLE : View.GONE);
+            resultCard.setVisibility(ready ? View.VISIBLE : View.GONE);
+            if (running) {
+                steps.setText(step(1, stage, "قراءة") + "     " + step(2, stage, "ترجمة")
+                        + "     " + step(3, stage, "توقيع"));
+                bar.setIndeterminate(stage != 2);
+                bar.setMax(Math.max(total, 1));
+                bar.setProgress(done);
+                percent.setText(stage == 2 && total > 0 ? (done * 100 / total) + "%" : "…");
+                sample.setText(JobService.sample);
+                detail.setText(timing(stage, done, total));
+            }
             pick.setEnabled(!running);
             installed.setEnabled(!running);
-            cancel.setVisibility(running ? View.VISIBLE : View.GONE);
-            install.setEnabled(ready);
-            save.setEnabled(ready);
-            uninstall.setEnabled(ready && JobService.packageName != null);
+            uninstall.setVisibility(JobService.packageName != null ? View.VISIBLE : View.GONE);
             main.postDelayed(this, 500);
         }
     };
 
+    private static String step(int n, int current, String name) {
+        return (current > n ? "✓ " : current == n ? "● " : "○ ") + name;
+    }
+
+    private static String clock(long seconds) {
+        return String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60);
+    }
+
+    private static String timing(int stage, int done, int total) {
+        long now = System.currentTimeMillis();
+        String text = "مضى " + clock((now - JobService.startedAt) / 1000);
+        int fresh = done - JobService.translateBase;
+        if (stage == 2 && JobService.translateBase >= 0 && fresh > 0) {
+            long left = (now - JobService.translateStart) * (total - done) / fresh / 1000;
+            text += "  •  باقي تقريباً " + clock(left);
+        }
+        return text;
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
-        column.setPadding(pad, pad, pad, pad);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        scroll.setFitsSystemWindows(true);
-        scroll.addView(column);
+        LinearLayout root = Ui.column(this);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        root.setFitsSystemWindows(true);
+        int pad = Ui.dp(this, 16);
+        root.setPadding(pad, pad, pad, 0);
 
-        text("لغة التطبيق أو اللعبة الأصلية:");
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(pad, pad, pad, pad);
+        header.setBackground(Ui.gradient(this, 22));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ic_fg);
+        header.addView(logo, Ui.dp(this, 68), Ui.dp(this, 68));
+        LinearLayout names = Ui.column(this);
+        names.setPadding(pad, 0, pad, 0);
+        Ui.title(names, "معرّب").setTextSize(26);
+        Ui.text(names, "عرّب تطبيقاتك وألعابك", 14, Color.WHITE);
+        header.addView(names);
+        Ui.add(root, header, 0);
+
+        LinearLayout tabs = new LinearLayout(this);
+        Ui.add(root, tabs, 12);
+        FrameLayout pages = new FrameLayout(this);
+        root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
+        String[] titles = {"📦 تعريب ملف", "🎮 فوق الشاشة", "⚙️ الإعدادات"};
+        LinearLayout[] columns = new LinearLayout[3];
+        ScrollView[] scrolls = new ScrollView[3];
+        TextView[] chips = new TextView[3];
+        for (int i = 0; i < 3; i++) {
+            columns[i] = Ui.column(this);
+            columns[i].setPadding(0, 0, 0, pad);
+            scrolls[i] = new ScrollView(this);
+            scrolls[i].addView(columns[i]);
+            pages.addView(scrolls[i]);
+            chips[i] = new TextView(this);
+            chips[i].setText(titles[i]);
+            chips[i].setTextColor(Color.WHITE);
+            chips[i].setGravity(Gravity.CENTER);
+            chips[i].setPadding(0, pad * 3 / 4, 0, pad * 3 / 4);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+            p.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
+            tabs.addView(chips[i], p);
+            int index = i;
+            chips[i].setOnClickListener(v -> select(index, scrolls, chips));
+        }
+        buildFilePage(columns[0]);
+        buildScreenPage(columns[1]);
+        buildSettingsPage(columns[2]);
+        select(0, scrolls, chips);
+
+        setContentView(root);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
+        }
+        if (state == null) onNewIntent(getIntent());
+    }
+
+    private void select(int index, ScrollView[] scrolls, TextView[] chips) {
+        for (int i = 0; i < 3; i++) {
+            scrolls[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
+            chips[i].setBackground(Ui.round(this, i == index ? Ui.ACCENT : Ui.CARD, 14));
+        }
+    }
+
+    private void buildFilePage(LinearLayout page) {
+        LinearLayout choose = Ui.card(this, page);
+        Ui.title(choose, "شنو تريد تعرّب؟");
+        installed = Ui.button(choose, "📱 تطبيق أو لعبة مثبتة", true,
+                () -> AppPicker.show(this, id -> startJob(null, id)));
+        pick = Ui.button(choose, "📂 ملف APK / XAPK / APKS", false, () -> startActivityForResult(
+                new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK));
+
+        status = Ui.text(Ui.card(this, page), "", 15, Color.WHITE);
+
+        progressCard = Ui.card(this, page);
+        steps = Ui.text(progressCard, "", 14, Ui.GOOD);
+        percent = Ui.title(progressCard, "");
+        percent.setTextSize(40);
+        percent.setGravity(Gravity.CENTER);
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        Ui.add(progressCard, bar, 4);
+        detail = Ui.text(progressCard, "", 13, Ui.MUTED);
+        sample = Ui.text(progressCard, "", 14, Color.WHITE);
+        sample.setMaxLines(4);
+        sample.setBackground(Ui.round(this, Ui.SOFT, 10));
+        sample.setPadding(24, 18, 24, 18);
+        cancel = Ui.button(progressCard, "إلغاء", false, JobService::cancel);
+
+        resultCard = Ui.card(this, page);
+        Ui.title(resultCard, "الملف المعرّب جاهز 🎉");
+        uninstall = Ui.button(resultCard, "١. امسح النسخة الأصلية (تروح بياناتها)", false,
+                () -> startActivity(new Intent(Intent.ACTION_DELETE,
+                        Uri.parse("package:" + JobService.packageName))));
+        install = Ui.button(resultCard, "٢. ثبّت المعرّبة", true, this::installResult);
+        save = Ui.button(resultCard, "💾 احفظ الملف", false, () -> startActivityForResult(
+                new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/vnd.android.package-archive")
+                        .putExtra(Intent.EXTRA_TITLE, "arabized.apk"), SAVE));
+
+        LinearLayout fix = Ui.card(this, page);
+        Ui.title(fix, "صحّح الترجمة");
+        Ui.text(fix, "عدّل أي نص من المحرر ثم أعد بناء الملف، أو صدّر واستورد.", 13, Ui.MUTED);
+        Ui.button(fix, "✏️ محرر الترجمة", true, () -> Editor.show(this, this::rebuild));
+        Ui.button(fix, "🛟 احفظ نسخة من الأصلي (قبل المسح)", false, this::backup);
+        Ui.button(fix, "صدّر ترجمة آخر تطبيق", false, () -> startActivityForResult(
+                new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/json")
+                        .putExtra(Intent.EXTRA_TITLE, "translation.json"), EXPORT));
+        Ui.button(fix, "استورد ترجمة معدّلة", false, () -> startActivityForResult(
+                new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), IMPORT));
+    }
+
+    private void buildScreenPage(LinearLayout page) {
+        LinearLayout how = Ui.card(this, page);
+        Ui.title(how, "شلون تشتغل؟");
+        Ui.text(how, "👆 ضغطة على زر ع: تترجم كل الشاشة\n✋ ضغطة مطولة: ارسم مربع على الحوار ويتترجم تلقائياً\n"
+                + "⏹ الإيقاف من هنا أو من الإشعار", 15, Color.WHITE);
+        CheckBox vision = new CheckBox(this);
+        vision.setText("للخطوط المزخرفة: Gemini يقرأ صورة المربع (يحتاج مفتاح)");
+        vision.setChecked(Settings.of(this).getBoolean("vision", false));
+        vision.setOnCheckedChangeListener((view, on) ->
+                Settings.of(this).edit().putBoolean("vision", on).apply());
+        Ui.add(how, vision, 10);
+        Ui.button(how, "▶ شغّل الزر العائم", true, this::startOverlay);
+        Ui.button(how, "أوقف الزر العائم", false,
+                () -> stopService(new Intent(this, OverlayService.class)));
+    }
+
+    private void buildSettingsPage(LinearLayout page) {
+        LinearLayout lang = Ui.card(this, page);
+        Ui.title(lang, "لغة التطبيق أو اللعبة الأصلية");
         Spinner language = new Spinner(this);
         language.setAdapter(new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_dropdown_item, Settings.NAMES));
@@ -96,60 +253,17 @@ public class MainActivity extends Activity {
             @Override
             public void onNothingSelected(AdapterView<?> parent) {}
         });
-        column.addView(language);
+        Ui.add(lang, language, 8);
 
-        text("مفتاح Gemini (اختياري، ترجمة أقوى بكثير). بدونه تشتغل الترجمة على جهازك.");
-        key = field("الصق المفتاح من aistudio.google.com", Settings.of(this).getString("key", ""));
+        LinearLayout ai = Ui.card(this, page);
+        Ui.title(ai, "ترجمة أقوى (اختياري)");
+        Ui.text(ai, "ترجمة الجهاز محدودة الجودة. مفتاح Gemini من aistudio.google.com يخليها أحسن بكثير.",
+                13, Ui.MUTED);
+        key = field(ai, "الصق المفتاح هنا", Settings.of(this).getString("key", ""));
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        model = field("اسم النموذج", Settings.of(this).getString("model", Settings.DEFAULT_MODEL));
-
-        button("اختبر المفتاح", this::testKey);
-
-        text("تعريب ملف");
-        pick = button("اختر ملف APK / XAPK / APKS", () -> startActivityForResult(
-                new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK));
-        installed = button("اختر تطبيق مثبت على الجهاز", this::chooseInstalled);
-        cancel = button("إلغاء", JobService::cancel);
-        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        column.addView(bar);
-        status = text("");
-        uninstall = button("١. امسح النسخة الأصلية (تروح بياناتها)", () -> startActivity(
-                new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + JobService.packageName))));
-        install = button("٢. ثبّت المعرّبة", this::installResult);
-        save = button("أو احفظ الملف", () -> startActivityForResult(
-                new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("application/vnd.android.package-archive")
-                        .putExtra(Intent.EXTRA_TITLE, "arabized.apk"), SAVE));
-
-        text("صحّح الترجمة: صدّرها، عدّل العربي، استوردها، ثم عرّب مرة ثانية");
-        button("صدّر ترجمة آخر تطبيق", () -> startActivityForResult(
-                new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("application/json")
-                        .putExtra(Intent.EXTRA_TITLE, "translation.json"), EXPORT));
-        button("استورد ترجمة معدّلة", () -> startActivityForResult(
-                new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), IMPORT));
-
-        text("ترجمة فوق الشاشة (أي لعبة، بدون تعديلها)\nضغطة: ترجم الشاشة. ضغطة مطولة: حدد منطقة الحوار وتترجم تلقائياً.");
-        CheckBox vision = new CheckBox(this);
-        vision.setText("للخطوط المزخرفة: Gemini يقرأ صورة المربع (يحتاج مفتاح)");
-        vision.setChecked(Settings.of(this).getBoolean("vision", false));
-        vision.setOnCheckedChangeListener((view, on) ->
-                Settings.of(this).edit().putBoolean("vision", on).apply());
-        column.addView(vision);
-        overlay = button("شغّل الزر العائم", this::startOverlay);
-        button("أوقف الزر العائم", () -> stopService(new Intent(this, OverlayService.class)));
-
-        setContentView(scroll);
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
-        }
-        onNewIntent(getIntent());
+        model = field(ai, "اسم النموذج", Settings.of(this).getString("model", Settings.DEFAULT_MODEL));
+        TextView check = Ui.text(ai, "", 14, Ui.GOOD);
+        Ui.button(ai, "اختبر المفتاح", false, () -> testKey(check));
     }
 
     @Override
@@ -172,53 +286,57 @@ public class MainActivity extends Activity {
                 .apply();
     }
 
-    private TextView text(String value) {
-        TextView view = new TextView(this);
-        view.setText(value);
-        view.setPadding(0, 24, 0, 8);
-        column.addView(view);
-        return view;
-    }
-
-    private EditText field(String hint, String value) {
+    private EditText field(LinearLayout parent, String hint, String value) {
         EditText view = new EditText(this);
         view.setHint(hint);
         view.setText(value);
         view.setSingleLine(true);
-        column.addView(view);
+        Ui.add(parent, view, 6);
         return view;
     }
 
-    private Button button(String label, Runnable action) {
-        Button view = new Button(this);
-        view.setText(label);
-        view.setOnClickListener(v -> action.run());
-        column.addView(view);
-        return view;
-    }
-
-    private void chooseInstalled() {
-        PackageManager manager = getPackageManager();
-        Map<String, String> apps = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (ResolveInfo info : manager.queryIntentActivities(
-                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
-            String name = info.activityInfo.packageName;
-            if (!name.equals(getPackageName())) {
-                apps.put(info.loadLabel(manager) + "\n" + name, name);
-            }
+    private void rebuild() {
+        if (JobService.savedSource(this) == null) {
+            message = "اختر التطبيق من جديد.";
+            return;
         }
-        List<String> labels = new ArrayList<>(apps.keySet());
-        new AlertDialog.Builder(this)
-                .setTitle("اختر التطبيق")
-                .setItems(labels.toArray(new String[0]),
-                        (dialog, i) -> startJob(null, apps.get(labels.get(i))))
+        message = "";
+        startForegroundService(new Intent(this, JobService.class).putExtra("rebuild", true));
+    }
+
+    private void backup() {
+        File source = JobService.savedSource(this);
+        if (source == null || JobService.running) {
+            message = "ماكو أصل محفوظ بعد.";
+            return;
+        }
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/octet-stream")
+                .putExtra(Intent.EXTRA_TITLE, source.isDirectory() ? "original.apks" : "original.apk"), BACKUP);
+    }
+
+    /** ملف APK وصل من مدير الملفات أو المشاركة، أو طلب من الإعدادات السريعة. */
+    private void handleExternal(Intent intent) {
+        if (ACTION_OVERLAY.equals(intent.getAction())) {
+            startOverlay();
+            return;
+        }
+        Uri uri = Intent.ACTION_VIEW.equals(intent.getAction()) ? intent.getData()
+                : Intent.ACTION_SEND.equals(intent.getAction())
+                ? intent.getParcelableExtra(Intent.EXTRA_STREAM) : null;
+        if (uri == null || JobService.running) return;
+        new android.app.AlertDialog.Builder(this)
+                .setMessage("تعرّب هذا الملف؟")
+                .setPositiveButton("عرّب", (d, w) -> startJob(uri, null))
+                .setNegativeButton("إلغاء", null)
                 .show();
     }
 
-    private void testKey() {
+    private void testKey(TextView check) {
         saveSettings();
         String k = key.getText().toString().trim(), m = model.getText().toString().trim();
-        message = "جاري الفحص…";
+        check.setText("جاري الفحص…");
         new Thread(() -> {
             String outcome;
             try {
@@ -229,7 +347,7 @@ public class MainActivity extends Activity {
                 outcome = "ماكو اتصال: " + e.getMessage();
             }
             String result = outcome;
-            main.post(() -> message = result);
+            main.post(() -> check.setText(result));
         }).start();
     }
 
@@ -296,7 +414,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (!Installer.ACTION.equals(intent.getAction())) return;
+        if (!Installer.ACTION.equals(intent.getAction())) {
+            handleExternal(intent);
+            return;
+        }
         int result = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
         if (result == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
@@ -340,6 +461,19 @@ public class MainActivity extends Activity {
             importFrom(data.getData());
         } else if (request == PICK && data.getData() != null) {
             startJob(data.getData(), null);
+        } else if (request == BACKUP && data.getData() != null) {
+            Uri uri = data.getData();
+            new Thread(() -> {
+                String outcome;
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    Source.export(JobService.savedSource(this), out);
+                    outcome = "انحفظت نسخة الأصلي.";
+                } catch (Exception e) {
+                    outcome = "فشل الحفظ: " + e.getMessage();
+                }
+                String done = outcome;
+                main.post(() -> message = done);
+            }).start();
         } else if (request == SAVE && data.getData() != null) {
             Uri uri = data.getData();
             new Thread(() -> {

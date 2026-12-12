@@ -13,15 +13,29 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
-    <application android:label="معرّب" android:largeHeap="true" android:supportsRtl="true"
-        android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.Light">
+    <application android:label="معرّب" android:icon="@mipmap/ic_launcher" android:largeHeap="true" android:supportsRtl="true"
+        android:allowBackup="false" android:theme="@style/App">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.android.package-archive" />
+            </intent-filter>
         </activity>
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr,ocr_chinese,ocr_japanese,ocr_korean" />
+        <service android:name=".OverlayTile" android:exported="true" android:label="ترجمة الشاشة"
+            android:icon="@drawable/ic_fg" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <service android:name=".JobService" android:exported="false"
             android:foregroundServiceType="dataSync" />
         <service android:name=".OverlayService" android:exported="false"

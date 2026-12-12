@@ -13,6 +13,7 @@ import com.reandroid.arsc.value.ResValueMap;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,15 +22,15 @@ import java.util.function.Consumer;
 
 /** يعرّب النصوص والقوائم والجمع داخل resources.arsc (بدون توقيع). */
 final class ApkArabizer {
-    interface Progress { void update(int done, int total); }
+    interface Progress { void update(int done, int total, String source, String arabic); }
 
     static final class Result {
         String packageName;
-        int translated, total;
+        int translated, total, reused;
         final Map<String, String> pairs = new LinkedHashMap<>();
     }
 
-    private static final int BATCH = 40;
+    private static final int BATCH = 60;
 
     /** source: ملف APK واحد، أو مجلد بيه أجزاء APK مقسّم. */
     static Result arabize(File source, File output, Engine engine, Map<String, String> cache,
@@ -52,14 +53,20 @@ final class ApkArabizer {
         TableBlock table = apk.getTableBlock();
         // النص الأصلي -> كل الأماكن اللي يظهر بيها
         Map<String, List<Consumer<String>>> targets = new LinkedHashMap<>();
+        // ترجمة عربية جاهزة داخل التطبيق: أدق وأسرع من أي مترجم
+        Map<String, String> builtIn = new HashMap<>();
+        int[] reused = {0};
         for (PackageBlock pkg : table.listPackages()) {
             for (String type : new String[]{"string", "plurals", "array"}) {
                 Iterator<ResourceEntry> resources = pkg.getResources(type);
                 while (resources.hasNext()) {
-                    for (Entry entry : resources.next()) {
+                    ResourceEntry resource = resources.next();
+                    String ready = type.equals("string") ? existingArabic(resource) : null;
+                    for (Entry entry : resource) {
                         if (entry == null || entry.isNull() || !entry.isDefault()) continue;
-                        if (type.equals("string")) addString(entry, targets);
-                        else addItems(entry, targets);
+                        if (!type.equals("string")) addItems(entry, targets);
+                        else if (ready != null && copyArabic(entry, ready, cache, builtIn)) reused[0]++;
+                        else addString(entry, targets);
                     }
                 }
             }
@@ -67,7 +74,8 @@ final class ApkArabizer {
         Result result = new Result();
         result.packageName = apk.getAndroidManifest().getPackageName();
         result.total = targets.size();
-        if (result.total == 0) {
+        result.reused = reused[0];
+        if (result.total == 0 && result.reused == 0) {
             throw new IllegalStateException("ما لكيت نصوص قابلة للترجمة. استعمل وضع فوق الشاشة.");
         }
 
@@ -83,7 +91,8 @@ final class ApkArabizer {
             }
             saveCache.run(); // حتى نكمل من نفس المكان إذا انقطع
             done += batch.size();
-            progress.update(done, result.total);
+            String sample = batch.get(batch.size() - 1);
+            progress.update(done, result.total, sample, cache.get(sample));
         }
 
         for (Map.Entry<String, List<Consumer<String>>> target : targets.entrySet()) {
@@ -93,10 +102,34 @@ final class ApkArabizer {
             result.translated++;
             result.pairs.put(target.getKey(), arabic);
         }
-        if (result.translated == 0) throw new IllegalStateException("فشلت ترجمة كل النصوص.");
+        result.pairs.putAll(builtIn);
+        if (result.translated + result.reused == 0) throw new IllegalStateException("فشلت ترجمة كل النصوص.");
         table.refreshFull();
         apk.writeApk(output);
         return result;
+    }
+
+    private static String existingArabic(ResourceEntry resource) {
+        for (Entry entry : resource) {
+            if (entry == null || entry.isNull() || entry.isComplex()
+                    || entry.getValueType() != DataType.STRING) continue;
+            if ("ar".equals(entry.getResConfig().getLanguage())) {
+                return entry.getResValue().getDataAsString();
+            }
+        }
+        return null;
+    }
+
+    private static boolean copyArabic(Entry entry, String arabic, Map<String, String> cache,
+                                     Map<String, String> builtIn) {
+        if (entry.isComplex() || entry.getValueType() != DataType.STRING) return false;
+        ResValue value = entry.getResValue();
+        String source = value.getDataAsString();
+        if (source == null || !Text.sameTokens(source, arabic)) return false;
+        arabic = cache.getOrDefault(source, arabic); // تعديلك له الأولوية
+        value.setDataAsString(arabic);
+        builtIn.put(source, arabic);
+        return true;
     }
 
     private static void add(Map<String, List<Consumer<String>>> targets, String text, Consumer<String> place) {

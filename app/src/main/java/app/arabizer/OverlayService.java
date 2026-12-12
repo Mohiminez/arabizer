@@ -141,6 +141,19 @@ public class OverlayService extends Service {
         recognizer = newRecognizer(Settings.language(this));
         engine = Settings.engine(this);
         addBubble();
+        // تنزيل اللغة وتسخين المترجم قبل أول ضغطة
+        if (!(engine instanceof GeminiEngine)) {
+            toast("دا أجهز المترجم…");
+            worker.execute(() -> {
+                try {
+                    engine.translate(Collections.singletonList("Ready"));
+                    main.post(() -> toast("المترجم جاهز"));
+                } catch (Exception e) {
+                    main.post(() -> toast("ما تنزلت اللغة، تأكد من النت"));
+                    return;
+                }
+            });
+        }
         return START_NOT_STICKY;
     }
 
@@ -207,7 +220,7 @@ public class OverlayService extends Service {
         bubble.setText("ع");
         bubble.setTextSize(24);
         bubble.setTextColor(Color.WHITE);
-        bubble.setBackgroundColor(0xDD1565C0);
+        bubble.setBackground(Ui.gradient(this, 28));
         bubble.setGravity(Gravity.CENTER);
         WindowManager.LayoutParams p = params(side, side);
         p.y = size.y / 3;
@@ -297,8 +310,25 @@ public class OverlayService extends Service {
                     texts.add(text);
                 }
             }
-            List<String> arabic = texts.isEmpty() ? new ArrayList<>() : engine.translate(texts);
-            main.post(() -> show(boxes, arabic));
+            if (texts.isEmpty()) {
+                main.post(() -> {
+                    finishCapture();
+                    toast("ما لكيت نص على الشاشة");
+                });
+                return;
+            }
+            int step = engine instanceof GeminiEngine ? texts.size() : 4;
+            int current = session;
+            for (int from = 0; from < texts.size(); from += step) {
+                int to = Math.min(from + step, texts.size());
+                List<String> part = new ArrayList<>(texts.subList(from, to));
+                List<String> arabic = engine.translate(part);
+                List<Rect> places = new ArrayList<>(boxes.subList(from, to));
+                main.post(() -> {
+                    if (current == session) show(places, arabic);
+                });
+            }
+            main.post(this::finishCapture);
         } catch (Exception e) {
             main.post(() -> {
                 toast("خطأ: " + e.getMessage());
@@ -357,7 +387,7 @@ public class OverlayService extends Service {
         if (engine instanceof GeminiEngine) ((GeminiEngine) engine).quick();
         panel = new TextView(this);
         panel.setTextColor(Color.WHITE);
-        panel.setBackgroundColor(Color.BLACK);
+        panel.setBackground(Ui.round(this, 0xFF141A30, 14));
         panel.setTextSize(18);
         panel.setPadding(24, 16, 24, 16);
         panel.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -466,31 +496,31 @@ public class OverlayService extends Service {
 
     private void show(List<Rect> boxes, List<String> arabic) {
         if (destroyed) return;
-        finishCapture();
-        if (boxes.isEmpty()) {
-            toast("ما لكيت نص على الشاشة");
-            return;
+        if (results == null) {
+            results = new FrameLayout(this);
+            results.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            results.setOnClickListener(v -> {
+                session++;
+                hideResults();
+            });
+            windows.addView(results, params(size.x, size.y));
         }
-        results = new FrameLayout(this);
         for (int i = 0; i < boxes.size(); i++) {
             if (arabic.get(i) == null) continue;
             Rect box = boxes.get(i);
             TextView label = new TextView(this);
             label.setText(arabic.get(i));
             label.setTextColor(Color.WHITE);
-            label.setBackgroundColor(0xEE000000);
+            label.setBackground(Ui.round(this, 0xF2141A30, 6));
             label.setGravity(Gravity.CENTER);
             label.setTextDirection(View.TEXT_DIRECTION_RTL);
             label.setAutoSizeTextTypeUniformWithConfiguration(8, 22, 1, TypedValue.COMPLEX_UNIT_SP);
             FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
-                    box.width(), Math.max(box.height(), 40), Gravity.TOP | Gravity.LEFT);
-            p.leftMargin = box.left;
-            p.topMargin = box.top;
+                    box.width() + 12, Math.max(box.height() + 8, 44), Gravity.TOP | Gravity.LEFT);
+            p.leftMargin = box.left - 6;
+            p.topMargin = box.top - 4;
             results.addView(label, p);
         }
-        results.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        results.setOnClickListener(v -> hideResults());
-        windows.addView(results, params(size.x, size.y));
     }
 
     private void hideResults() {

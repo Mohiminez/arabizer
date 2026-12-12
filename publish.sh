@@ -14,4 +14,6 @@ for i in $(seq 30); do
 done
 gh run watch "$ID" --exit-status || { gh run view "$ID" --log-failed | tail -60; exit 1; }
 rm -rf out && gh run download "$ID" -n arabizer-apk -D out
-echo "تم: $(pwd)/out/app-debug.apk"
+APK=$(ls out/*arm64*.apk)
+[ -d "$HOME/storage/downloads" ] && cp "$APK" "$HOME/storage/downloads/arabizer.apk" && echo "انتسخ للتنزيلات: arabizer.apk"
+echo "تم: $(pwd)/$APK (للأجهزة القديمة 32-bit استعمل ملف armeabi-v7a)"

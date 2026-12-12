@@ -20,4 +20,4 @@ jobs:
           rm -rf vendor/ARSCLib/src/main/java/android vendor/ARSCLib/src/main/java/org
       - run: gradle testDebugUnitTest assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
-        with: { name: arabizer-apk, path: app/build/outputs/apk/debug/app-debug.apk }
+        with: { name: arabizer-apk, path: app/build/outputs/apk/debug/*.apk }
