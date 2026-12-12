@@ -13,9 +13,11 @@ import java.util.List;
 /** ترجمة على الجهاز، تشتغل أوفلاين بعد تنزيل اللغة. */
 final class MlKitEngine implements Engine {
     private final Translator translator;
+    private final boolean english;
     private boolean ready;
 
     MlKitEngine(String source) {
+        english = TranslateLanguage.ENGLISH.equals(source);
         translator = Translation.getClient(new TranslatorOptions.Builder()
                 .setSourceLanguage(source)
                 .setTargetLanguage(TranslateLanguage.ARABIC)
@@ -32,7 +34,7 @@ final class MlKitEngine implements Engine {
         for (String text : texts) {
             if (Thread.interrupted()) throw new InterruptedException();
             try {
-                out.add(Text.aroundTokens(text, part -> Tasks.await(translator.translate(part))));
+                out.add(Text.offline(text, english, part -> Tasks.await(translator.translate(part))));
             } catch (InterruptedException e) {
                 throw e;
             } catch (Exception e) {

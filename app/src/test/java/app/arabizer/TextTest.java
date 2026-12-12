@@ -29,6 +29,24 @@ public class TextTest {
         assertFalse(Text.sameTokens("Hi", "مرحبا %s"));
     }
 
+    @Test public void glossaryBeatsMachineTranslation() throws Exception {
+        Text.Plain fail = w -> { throw new AssertionError(w); };
+        assertEquals("العب", Text.offline("PLAY", true, fail));
+        assertEquals("متابعة؟", Text.offline("Continue?", true, fail));
+        assertEquals("المستوى %d", Text.offline("Level %d", true, fail));
+    }
+
+    @Test public void shoutingIsSoftened() {
+        assertEquals("Open the door", Glossary.soften("OPEN THE DOOR"));
+        assertEquals("NPC", Glossary.soften("NPC"));
+    }
+
+    @Test public void wholeSentenceWithSafeFallback() throws Exception {
+        assertEquals("لديك %d", Text.offline("You have %d", true, w -> "لديك ⟦0⟧"));
+        // المترجم ضيّع العلامة: نرجع لترجمة القطع
+        assertEquals("س %d", Text.offline("You have %d", true, w -> "س"));
+    }
+
     @Test public void skipsNonUserText() {
         assertFalse(Text.isUserText("google_app_id", "1:2:android:ab"));
         assertFalse(Text.isUserText("site", "https://example.com"));

@@ -34,7 +34,7 @@ public class JobService extends Service {
     }
 
     static File cacheFile(Context c, boolean ai) {
-        return new File(c.getFilesDir(), "cache-" + Settings.language(c) + (ai ? "-ai" : "") + ".json");
+        return new File(c.getFilesDir(), "cache2-" + Settings.language(c) + (ai ? "-ai" : "") + ".json");
     }
 
     /** ترجمات آخر تطبيق، للتصدير. */

@@ -7,10 +7,18 @@ android {
         applicationId "app.arabizer"
         minSdk 26
         targetSdk 35
-        versionCode 4
-        versionName "4.0"
+        versionCode 6
+        versionName "5.1"
+    }
+    // ARSCLib من المصدر (ينزّله الـworkflow) حتى تطابق دواله الكود
+    sourceSets {
+        main {
+            java.srcDirs += "../vendor/ARSCLib/src/main/java"
+            resources.srcDirs += "../vendor/ARSCLib/src/main/resources"
+        }
     }
     compileOptions {
+        encoding "UTF-8"
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
@@ -24,6 +32,5 @@ dependencies {
     implementation "com.google.mlkit:text-recognition-japanese:16.0.1"
     implementation "com.google.mlkit:text-recognition-korean:16.0.1"
     testImplementation "junit:junit:4.13.2"
-    implementation "io.github.reandroid:ARSCLib:1.4.0"
     implementation "com.android.tools.build:apksig:8.7.3"
 }

@@ -76,6 +76,33 @@ final class Text {
         return count == tokens.size() ? out.toString() : null;
     }
 
+    /**
+     * ترجمة الجهاز: القاموس أولاً، ثم الجملة كاملة حتى يبقى السياق،
+     * وإذا ضاعت الرموز نترجم القطع بينها.
+     */
+    static String offline(String text, boolean english, Plain engine) throws Exception {
+        Plain smart = english ? part -> {
+            String known = Glossary.lookup(part);
+            return known != null ? known : engine.translate(Glossary.soften(part));
+        } : engine;
+        List<String> found = tokens(text);
+        // رموز القيم فقط (%s و {name})؛ الأسطر والوسوم تبقى بمكانها
+        boolean whole = !found.isEmpty() && found.stream()
+                .allMatch(t -> t.startsWith("%") || t.startsWith("{") || t.startsWith("$"));
+        if (whole && english) {
+            boolean allKnown = true;
+            for (String part : TOKEN.split(text)) {
+                if (WORD.matcher(part).find() && Glossary.lookup(part.trim()) == null) allKnown = false;
+            }
+            whole = !allKnown;
+        }
+        if (whole) {
+            String result = unmask(engine.translate(Glossary.soften(mask(text))), found);
+            if (result != null) return result;
+        }
+        return aroundTokens(text, smart);
+    }
+
     /** للمترجم البسيط: يترجم ما بين الرموز فقط. */
     static String aroundTokens(String text, Plain engine) throws Exception {
         StringBuilder out = new StringBuilder();
