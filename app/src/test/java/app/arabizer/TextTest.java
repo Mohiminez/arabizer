@@ -47,6 +47,27 @@ public class TextTest {
         assertEquals("س %d", Text.offline("You have %d", true, w -> "س"));
     }
 
+    @Test public void findsSourceLanguageFiles() {
+        assertTrue(Text.isLanguageFile("assets/lang/en.json", "en"));
+        assertTrue(Text.isLanguageFile("assets/i18n/en-US/menu.json", "en"));
+        assertTrue(Text.isLanguageFile("assets/strings_en.json", "en"));
+        assertTrue(Text.isLanguageFile("assets/loc/ja.json", "ja"));
+        assertFalse(Text.isLanguageFile("assets/lang/fr.json", "en"));
+        assertFalse(Text.isLanguageFile("assets/config/token.json", "en"));
+        assertFalse(Text.isLanguageFile("res/raw/en.json", "en"));
+    }
+
+    // القيم المتوقعة مطابقة لنتيجة مكتبة ICU
+    @Test public void shapesArabicForGames() {
+        assertEquals("\uFE8E\uFE92\uFEA3\uFEAE\uFEE3", Shaper.shape("مرحبا"));
+        assertEquals("\uFE94\uFEE0\uFEE4\uFECB %d \uFEDA\uFEF3\uFEAA\uFEDF",
+                Shaper.shape("لديك %d عملة"));
+        assertEquals("<b>\uFE83\uFEAA\uFE91\uFE8D</b>", Shaper.shape("<b>ابدأ</b>"));
+        assertEquals("\uFEAE\uFEC4\uFEB3\n\uFEF2\uFEE7\uFE8E\uFE9B", Shaper.shape("سطر\nثاني"));
+        assertEquals("!{n} \uFEEF\uFEEE\uFE98\uFEB4\uFEE4\uFEDF\uFE8D", Shaper.shape("المستوى {n}!"));
+        assertEquals("\uFEFB", Shaper.shape("لا"));
+    }
+
     @Test public void skipsNonUserText() {
         assertFalse(Text.isUserText("google_app_id", "1:2:android:ab"));
         assertFalse(Text.isUserText("site", "https://example.com"));

@@ -34,6 +34,25 @@ final class Text {
                 || text.matches("[A-Za-z0-9]+(\\.[A-Za-z0-9]+)+")));
     }
 
+    /** ملف JSON داخل assets يخص لغة المصدر، مثل assets/lang/en.json */
+    static boolean isLanguageFile(String path, String language) {
+        String p = path.toLowerCase(java.util.Locale.ROOT);
+        if (!p.startsWith("assets/") || !p.endsWith(".json")) return false;
+        String mark;
+        switch (language) {
+            case "en": mark = "en|eng|english|en[-_](us|gb)"; break;
+            case "ja": mark = "ja|jp|jpn|japanese|ja[-_]jp"; break;
+            case "zh": mark = "zh|cn|chs|chinese|zh[-_](cn|hans|tw)"; break;
+            case "ko": mark = "ko|kr|kor|korean|ko[-_]kr"; break;
+            case "tr": mark = "tr|turkish|tr[-_]tr"; break;
+            default: mark = "ru|rus|russian|ru[-_]ru";
+        }
+        // اسم الملف أو أحد المجلدات هو رمز اللغة، أو ينتهي به (strings_en)
+        String end = "(/|\\.json$)";
+        return p.matches(".*/(" + mark + ")" + end + ".*")
+                || p.matches(".*(lang|locale|local|i18n|string|text|translat)[^/]*[-_.](" + mark + ")\\.json$");
+    }
+
     static List<String> tokens(String text) {
         List<String> found = new ArrayList<>();
         Matcher m = TOKEN.matcher(text);

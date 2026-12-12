@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -29,7 +30,7 @@
             </intent-filter>
         </activity>
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="ocr,ocr_chinese,ocr_japanese,ocr_korean" />
+            android:value="ocr_chinese,ocr_japanese,ocr_korean" />
         <service android:name=".OverlayTile" android:exported="true" android:label="ترجمة الشاشة"
             android:icon="@drawable/ic_fg" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

@@ -331,10 +331,16 @@ public class OverlayService extends Service {
             main.post(this::finishCapture);
         } catch (Exception e) {
             main.post(() -> {
-                toast("خطأ: " + e.getMessage());
+                toast(friendly(e));
                 finishCapture();
             });
         }
+    }
+
+    private static String friendly(Exception e) {
+        String message = String.valueOf(e.getMessage());
+        return message.contains("optional module")
+                ? "قارئ هذه اللغة دا ينزل من Google Play، جرّب بعد دقيقة" : "خطأ: " + message;
     }
 
     private void selectRegion() {
@@ -460,7 +466,7 @@ public class OverlayService extends Service {
                 String arabic = translateStable(vision);
                 if (arabic != null && !arabic.isEmpty()) post(current, arabic);
             } catch (Exception e) {
-                post(current, "خطأ: " + e.getMessage());
+                post(current, friendly(e));
             } finally {
                 main.post(() -> busy = false);
             }

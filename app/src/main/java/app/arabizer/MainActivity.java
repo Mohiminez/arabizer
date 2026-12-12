@@ -2,6 +2,8 @@ package app.arabizer;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
@@ -50,6 +52,7 @@ public class MainActivity extends Activity {
     private EditText key, model;
     private Button pick, installed, cancel, install, save, uninstall;
     private ProgressBar bar;
+    private Button copyError;
     private TextView status, percent, sample, detail, steps;
     private LinearLayout progressCard, resultCard;
     private String message = "";
@@ -61,7 +64,9 @@ public class MainActivity extends Activity {
             boolean ready = !running && JobService.output(MainActivity.this).exists();
             int stage = JobService.stage, done = JobService.done, total = JobService.total;
             status.setText(message.isEmpty() ? JobService.status : message);
-            status.setVisibility(status.getText().length() > 0 ? View.VISIBLE : View.GONE);
+            ((View) status.getParent()).setVisibility(
+                    status.getText().length() > 0 ? View.VISIBLE : View.GONE);
+            copyError.setVisibility(JobService.error != null ? View.VISIBLE : View.GONE);
             progressCard.setVisibility(running ? View.VISIBLE : View.GONE);
             resultCard.setVisibility(ready ? View.VISIBLE : View.GONE);
             if (running) {
@@ -178,7 +183,16 @@ public class MainActivity extends Activity {
                 new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK));
 
-        status = Ui.text(Ui.card(this, page), "", 15, Color.WHITE);
+        toggle(choose, "ترجم ملفات اللغة داخل اللعبة (JSON)", "gameFiles", true);
+        toggle(choose, "العربي يطلع مقطّع باللعبة؟ فعّل هذا وعرّب مرة ثانية", "shape", false);
+
+        LinearLayout statusCard = Ui.card(this, page);
+        status = Ui.text(statusCard, "", 15, Color.WHITE);
+        copyError = Ui.button(statusCard, "📋 انسخ تفاصيل الخطأ", false, () -> {
+            getSystemService(ClipboardManager.class)
+                    .setPrimaryClip(ClipData.newPlainText("error", JobService.error));
+            message = "انتسخ. الصقه بالمحادثة.";
+        });
 
         progressCard = Ui.card(this, page);
         steps = Ui.text(progressCard, "", 14, Ui.GOOD);
@@ -219,6 +233,16 @@ public class MainActivity extends Activity {
         Ui.button(fix, "استورد ترجمة معدّلة", false, () -> startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), IMPORT));
+    }
+
+    private void toggle(LinearLayout parent, String label, String pref, boolean fallback) {
+        CheckBox box = new CheckBox(this);
+        box.setText(label);
+        box.setTextColor(Color.WHITE);
+        box.setChecked(Settings.of(this).getBoolean(pref, fallback));
+        box.setOnCheckedChangeListener((view, on) ->
+                Settings.of(this).edit().putBoolean(pref, on).apply());
+        Ui.add(parent, box, 8);
     }
 
     private void buildScreenPage(LinearLayout page) {

@@ -30,6 +30,7 @@ public class JobService extends Service {
     /** 1 قراءة، 2 ترجمة، 3 توقيع، 4 خلص */
     static volatile int stage;
     static volatile String sample = "";
+    static volatile String error;
     static volatile long startedAt, translateStart;
     static volatile int translateBase = -1;
     private static Thread worker;
@@ -83,6 +84,7 @@ public class JobService extends Service {
             done = total = 0;
             stage = 1;
             sample = "";
+            error = null;
             translateBase = -1;
             startedAt = System.currentTimeMillis();
             packageName = null;
@@ -127,6 +129,10 @@ public class JobService extends Service {
             Map<String, String> cache = load(cacheFile);
             File unsigned = new File(work, "unsigned.apk");
             ApkArabizer.Result result;
+            ApkArabizer.Options options = new ApkArabizer.Options();
+            options.language = Settings.language(this);
+            options.gameFiles = Settings.of(this).getBoolean("gameFiles", true);
+            options.shape = Settings.of(this).getBoolean("shape", false);
             try (Engine engine = Settings.engine(this)) {
                 status = "استخراج النصوص وتجهيز المترجم (أول مرة تنزل اللغة)…";
                 result = ApkArabizer.arabize(source, unsigned, engine, cache,
@@ -145,7 +151,7 @@ public class JobService extends Service {
                             sample = from + "\n⬅ " + (to == null ? "—" : to);
                             status = "ترجمة " + d + " من " + t;
                             manager().notify(1, notification(d, t));
-                        });
+                        }, options);
             }
             stage = 3;
             status = "بناء الملف وتوقيعه…";
@@ -154,12 +160,15 @@ public class JobService extends Service {
             save(lastPairs(this), result.pairs);
             stage = 4;
             status = "تم ✓ ترجمنا " + result.translated + " من " + result.total
-                    + " نص، وأخذنا " + result.reused + " ترجمة عربية جاهزة من التطبيق.";
+                    + " نص، وأخذنا " + result.reused + " ترجمة عربية جاهزة من التطبيق."
+                    + (result.gameStrings > 0 ? " وبيها " + result.gameStrings + " نص من ملفات اللعبة." : "");
         } catch (InterruptedException e) {
             status = "انلغت العملية.";
         } catch (Throwable e) {
             output(this).delete();
-            status = "صار خطأ: " + e.getMessage();
+            status = "صار خطأ: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            error = "Android " + Build.VERSION.RELEASE + " / " + Build.MODEL + " / stage " + stage
+                    + "\n" + android.util.Log.getStackTraceString(e);
         } finally {
             Source.delete(work);
             if (lock.isHeld()) lock.release();

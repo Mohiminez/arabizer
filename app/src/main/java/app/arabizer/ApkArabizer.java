@@ -26,30 +26,35 @@ final class ApkArabizer {
 
     static final class Result {
         String packageName;
-        int translated, total, reused;
+        int translated, total, reused, gameStrings;
         final Map<String, String> pairs = new LinkedHashMap<>();
     }
 
     private static final int BATCH = 60;
 
+    static final class Options {
+        boolean gameFiles, shape;
+        String language;
+    }
+
     /** source: ملف APK واحد، أو مجلد بيه أجزاء APK مقسّم. */
     static Result arabize(File source, File output, Engine engine, Map<String, String> cache,
-                          Runnable saveCache, Progress progress) throws Exception {
+                          Runnable saveCache, Progress progress, Options options) throws Exception {
         if (source.isDirectory()) {
             try (ApkBundle bundle = new ApkBundle()) {
                 bundle.loadApkDirectory(source);
                 try (ApkModule merged = bundle.mergeModules()) {
-                    return process(merged, output, engine, cache, saveCache, progress);
+                    return process(merged, output, engine, cache, saveCache, progress, options);
                 }
             }
         }
         try (ApkModule apk = ApkModule.loadApkFile(source)) {
-            return process(apk, output, engine, cache, saveCache, progress);
+            return process(apk, output, engine, cache, saveCache, progress, options);
         }
     }
 
     private static Result process(ApkModule apk, File output, Engine engine, Map<String, String> cache,
-                                  Runnable saveCache, Progress progress) throws Exception {
+                                  Runnable saveCache, Progress progress, Options options) throws Exception {
         TableBlock table = apk.getTableBlock();
         // النص الأصلي -> كل الأماكن اللي يظهر بيها
         Map<String, List<Consumer<String>>> targets = new LinkedHashMap<>();
@@ -72,6 +77,12 @@ final class ApkArabizer {
             }
         }
         Result result = new Result();
+        GameFiles files = new GameFiles(apk);
+        if (options.gameFiles) {
+            files.collect(options.language, (text, set) -> add(targets, text,
+                    options.shape ? arabic -> set.accept(Shaper.shape(arabic)) : set));
+            result.gameStrings = files.strings;
+        }
         result.packageName = apk.getAndroidManifest().getPackageName();
         result.total = targets.size();
         result.reused = reused[0];
@@ -104,6 +115,7 @@ final class ApkArabizer {
         }
         result.pairs.putAll(builtIn);
         if (result.translated + result.reused == 0) throw new IllegalStateException("فشلت ترجمة كل النصوص.");
+        files.finish();
         table.refreshFull();
         apk.writeApk(output);
         return result;
