@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# يرفع المشروع على GitHub، ينتظر البناء، وينزّل الـAPK. يحتاج git و gh (بعد gh auth login)
+set -e
+cd "$(dirname "$0")"
+[ -d .git ] || git init -q -b main
+git add -A
+git commit -qm "build" || true
+if git remote get-url origin >/dev/null 2>&1; then git push -q origin main
+else gh repo create arabizer --private --source . --push; fi
+SHA=$(git rev-parse HEAD); ID=""
+for i in $(seq 30); do
+  ID=$(gh run list --commit "$SHA" --limit 1 --json databaseId -q '.[0].databaseId')
+  [ -n "$ID" ] && break; sleep 4
+done
+gh run watch "$ID" --exit-status || { gh run view "$ID" --log-failed | tail -60; exit 1; }
+rm -rf out && gh run download "$ID" -n arabizer-apk -D out
+echo "تم: $(pwd)/out/app-debug.apk"

@@ -1,0 +1,97 @@
+package app.arabizer;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** منطق النصوص (جافا خالصة، تغطيه اختبارات الوحدة). */
+final class Text {
+    // رموز التنسيق والوسوم لازم تبقى مثل ما هي، وإلا ينهار التطبيق المعرّب
+    private static final Pattern TOKEN = Pattern.compile(
+            "%(?:\\d+\\$)?[-#+ 0,(<]*\\d*(?:\\.\\d+)?(?:[tT][a-zA-Z]|[a-zA-Z%])"
+            + "|\\\\[nt'\"]|\\n|\\t|<[^>]+>|\\$?\\{[^}]*\\}|&[a-zA-Z#0-9]+;");
+    private static final Pattern WORD =
+            Pattern.compile("\\p{L}{2,}|[\\u3040-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7af]");
+    private static final Pattern ARABIC = Pattern.compile("[\\u0600-\\u06ff\\u0750-\\u077f]");
+    private static final Pattern MARK = Pattern.compile("⟦(\\d+)⟧");
+
+    interface Plain { String translate(String text) throws Exception; }
+
+    static boolean worthTranslating(String text) {
+        return text != null && WORD.matcher(text).find() && !ARABIC.matcher(text).find();
+    }
+
+    /** يستبعد المعرّفات والروابط والمسارات. */
+    static boolean isUserText(String name, String text) {
+        if (name != null && (name.startsWith("google_") || name.startsWith("firebase_")
+                || name.startsWith("gcm_") || name.startsWith("facebook_")
+                || name.endsWith("_key") || name.endsWith("_id") || name.endsWith("_url"))) return false;
+        if (!worthTranslating(text)) return false;
+        boolean oneWord = text.indexOf(' ') < 0;
+        return !(oneWord && (text.contains("/") || text.contains("_") || text.startsWith("@")
+                || text.matches("[A-Za-z0-9]+(\\.[A-Za-z0-9]+)+")));
+    }
+
+    static List<String> tokens(String text) {
+        List<String> found = new ArrayList<>();
+        Matcher m = TOKEN.matcher(text);
+        while (m.find()) found.add(m.group());
+        return found;
+    }
+
+    /** ترجمة معدّلة يدوياً مقبولة فقط إذا بيها نفس رموز الأصل. */
+    static boolean sameTokens(String source, String translation) {
+        List<String> a = tokens(source), b = tokens(translation);
+        Collections.sort(a);
+        Collections.sort(b);
+        return a.equals(b);
+    }
+
+    /** يبدّل كل رمز بعلامة ⟦n⟧. */
+    static String mask(String text) {
+        Matcher m = TOKEN.matcher(text);
+        StringBuffer out = new StringBuffer();
+        for (int i = 0; m.find(); i++) m.appendReplacement(out, "⟦" + i + "⟧");
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    /** يرجّع الرموز، أو null إذا المترجم ضيّع أو كرّر علامة. */
+    static String unmask(String translated, List<String> tokens) {
+        Matcher m = MARK.matcher(translated);
+        StringBuffer out = new StringBuffer();
+        boolean[] used = new boolean[tokens.size()];
+        int count = 0;
+        while (m.find()) {
+            int i;
+            try { i = Integer.parseInt(m.group(1)); } catch (NumberFormatException e) { return null; }
+            if (i >= tokens.size() || used[i]) return null;
+            used[i] = true;
+            count++;
+            m.appendReplacement(out, Matcher.quoteReplacement(tokens.get(i)));
+        }
+        m.appendTail(out);
+        return count == tokens.size() ? out.toString() : null;
+    }
+
+    /** للمترجم البسيط: يترجم ما بين الرموز فقط. */
+    static String aroundTokens(String text, Plain engine) throws Exception {
+        StringBuilder out = new StringBuilder();
+        Matcher m = TOKEN.matcher(text);
+        int last = 0;
+        while (m.find()) {
+            out.append(part(text.substring(last, m.start()), engine)).append(m.group());
+            last = m.end();
+        }
+        return out.append(part(text.substring(last), engine)).toString();
+    }
+
+    private static String part(String part, Plain engine) throws Exception {
+        if (!WORD.matcher(part).find()) return part;
+        String core = part.trim();
+        int start = part.indexOf(core);
+        return part.substring(0, start) + engine.translate(core) + part.substring(start + core.length());
+    }
+}
