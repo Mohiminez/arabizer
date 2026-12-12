@@ -28,6 +28,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 
@@ -261,6 +262,91 @@ public class MainActivity extends Activity {
                 () -> stopService(new Intent(this, OverlayService.class)));
     }
 
+    private void slider(LinearLayout parent, String label, String pref, int min, int max, int fallback) {
+        int value = Settings.of(this).getInt(pref, fallback);
+        TextView title = Ui.text(parent, label + ": " + value, 14, Color.WHITE);
+        SeekBar bar = new SeekBar(this);
+        bar.setMax(max - min);
+        bar.setProgress(value - min);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int progress, boolean fromUser) {
+                title.setText(label + ": " + (progress + min));
+                Settings.of(MainActivity.this).edit().putInt(pref, progress + min).apply();
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        Ui.add(parent, bar, 4);
+    }
+
+    private void buildDictionaryCard(LinearLayout page) {
+        LinearLayout card = Ui.card(this, page);
+        Ui.title(card, "📖 قاموسي");
+        Ui.text(card, "ثبّت ترجمة أي كلمة أو جملة، أو أبقِ اسم اللعبة كما هو. لها الأولوية على المترجم.",
+                13, Ui.MUTED);
+        EditText source = field(card, "النص الأصلي", "");
+        EditText arabic = field(card, "ترجمتك", "");
+        TextView note = Ui.text(card, "", 13, Ui.GOOD);
+        Ui.button(card, "أضف للقاموس", true, () -> {
+            String from = source.getText().toString().trim(), to = arabic.getText().toString().trim();
+            if (from.isEmpty() || to.isEmpty()) {
+                note.setText("املأ الحقلين.");
+                return;
+            }
+            if (!Text.sameTokens(from, to)) {
+                note.setText("لازم نفس الرموز مثل %s بالطرفين.");
+                return;
+            }
+            Map<String, String> words = JobService.load(Settings.dictionary(this));
+            words.put(from, to);
+            JobService.save(Settings.dictionary(this), words);
+            source.setText("");
+            arabic.setText("");
+            note.setText("انضافت ✓ (عدد الكلمات " + words.size() + ")");
+        });
+        Ui.button(card, "اعرض وامسح", false, this::showDictionary);
+    }
+
+    private void showDictionary() {
+        Map<String, String> words = JobService.load(Settings.dictionary(this));
+        String[] keys = words.keySet().toArray(new String[0]);
+        String[] rows = new String[keys.length];
+        for (int i = 0; i < keys.length; i++) rows[i] = keys[i] + "  ←  " + words.get(keys[i]);
+        android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle(keys.length == 0 ? "القاموس فارغ" : "اضغط على كلمة لمسحها")
+                .setNegativeButton("إغلاق", null);
+        dialog.setItems(rows, (d, i) -> {
+            words.remove(keys[i]);
+            JobService.save(Settings.dictionary(this), words);
+            showDictionary();
+        });
+        dialog.show();
+    }
+
+    private void clearMemory() {
+        if (JobService.running) return;
+        new android.app.AlertDialog.Builder(this)
+                .setMessage("تمسح الترجمات المحفوظة والملف المعرّب ونسخة الأصلي؟ قاموسك يبقى.")
+                .setPositiveButton("امسح", (d, w) -> {
+                    File[] files = getFilesDir().listFiles();
+                    if (files != null) {
+                        for (File f : files) {
+                            String n = f.getName();
+                            if (n.startsWith("cache") || n.equals("last.json")
+                                    || n.equals("arabized.apk") || n.equals("source")) {
+                                Source.delete(f);
+                            }
+                        }
+                    }
+                    JobService.packageName = null;
+                    message = "انمسحت الذاكرة.";
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
     private void buildSettingsPage(LinearLayout page) {
         LinearLayout lang = Ui.card(this, page);
         Ui.title(lang, "لغة التطبيق أو اللعبة الأصلية");
@@ -288,6 +374,17 @@ public class MainActivity extends Activity {
         model = field(ai, "اسم النموذج", Settings.of(this).getString("model", Settings.DEFAULT_MODEL));
         TextView check = Ui.text(ai, "", 14, Ui.GOOD);
         Ui.button(ai, "اختبر المفتاح", false, () -> testKey(check));
+
+        buildDictionaryCard(page);
+
+        LinearLayout look = Ui.card(this, page);
+        Ui.title(look, "شكل الترجمة فوق الشاشة");
+        slider(look, "حجم الخط", "textSize", 12, 30, 18);
+        slider(look, "وضوح الخلفية %", "opacity", 40, 100, 90);
+
+        LinearLayout space = Ui.card(this, page);
+        Ui.title(space, "المساحة");
+        Ui.button(space, "🧹 امسح ذاكرة الترجمة والملفات", false, this::clearMemory);
     }
 
     @Override

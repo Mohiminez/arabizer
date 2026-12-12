@@ -43,7 +43,8 @@ final class GeminiEngine implements Engine {
                 offline.add(texts.get(i));
                 t = fallback.translate(texts.subList(i, i + 1)).get(0);
             }
-            out.add(t);
+            String own = Glossary.user(texts.get(i));
+            out.add(own != null ? own : t);
         }
         return out;
     }

@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 
 import com.google.mlkit.nl.translate.TranslateLanguage;
 
+import java.io.File;
+
 final class Settings {
     static final String[] NAMES = {"إنكليزي", "ياباني", "صيني", "كوري", "تركي", "روسي"};
     static final String[] CODES = {TranslateLanguage.ENGLISH, TranslateLanguage.JAPANESE,
@@ -21,7 +23,12 @@ final class Settings {
     }
 
     /** Gemini إذا أكو مفتاح، وإلا المترجم الأوفلاين. */
+    static File dictionary(Context c) {
+        return new File(c.getFilesDir(), "dictionary.json");
+    }
+
     static Engine engine(Context c) {
+        Glossary.setUser(JobService.load(dictionary(c)));
         String key = of(c).getString("key", "").trim();
         Engine offline = new MlKitEngine(language(c));
         if (key.isEmpty()) return offline;

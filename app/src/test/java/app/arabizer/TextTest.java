@@ -68,6 +68,17 @@ public class TextTest {
         assertEquals("\uFEFB", Shaper.shape("لا"));
     }
 
+    @Test public void userDictionaryWins() {
+        java.util.Map<String, String> words = new java.util.HashMap<>();
+        words.put("Play", "شغّل");
+        words.put("Hi %s", "هلا");
+        Glossary.setUser(words);
+        assertEquals("شغّل", Glossary.lookup("PLAY"));
+        assertNull(Glossary.user("Hi %s")); // ضيّعت الرمز
+        Glossary.setUser(new java.util.HashMap<>());
+        assertEquals("العب", Glossary.lookup("Play"));
+    }
+
     @Test public void skipsNonUserText() {
         assertFalse(Text.isUserText("google_app_id", "1:2:android:ab"));
         assertFalse(Text.isUserText("site", "https://example.com"));

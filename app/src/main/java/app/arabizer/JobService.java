@@ -3,6 +3,7 @@ package app.arabizer;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -101,6 +102,21 @@ public class JobService extends Service {
         return getSystemService(NotificationManager.class);
     }
 
+    private void notifyFinished() {
+        manager().createNotificationChannel(
+                new NotificationChannel("done", "انتهاء التعريب", NotificationManager.IMPORTANCE_DEFAULT));
+        PendingIntent open = PendingIntent.getActivity(this, 3,
+                new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE);
+        manager().notify(3, new Notification.Builder(this, "done")
+                .setSmallIcon(R.drawable.ic_fg)
+                .setContentTitle(error == null ? "خلص التعريب ✓" : "فشل التعريب")
+                .setContentText(status)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build());
+    }
+
     private Notification notification(int d, int t) {
         return new Notification.Builder(this, "job")
                 .setSmallIcon(R.drawable.ic_fg)
@@ -138,7 +154,8 @@ public class JobService extends Service {
                 result = ApkArabizer.arabize(source, unsigned, engine, cache,
                         () -> {
                             Map<String, String> keep = new HashMap<>(cache);
-                            keep.keySet().removeIf(source_ -> !engine.keep(source_));
+                            keep.keySet().removeIf(source_ -> !engine.keep(source_)
+                                    || Glossary.user(source_) != null);
                             save(cacheFile, keep);
                         }, (d, t, from, to) -> {
                             if (translateBase < 0) {
@@ -174,6 +191,7 @@ public class JobService extends Service {
             if (lock.isHeld()) lock.release();
             running = false;
             stopForeground(STOP_FOREGROUND_REMOVE);
+            if (stage == 4 || error != null) notifyFinished();
             stopSelf();
         }
     }

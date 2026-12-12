@@ -58,8 +58,26 @@ final class Glossary {
         }
     }
 
+    private static volatile Map<String, String> mine = new HashMap<>();
+
+    static void setUser(Map<String, String> entries) {
+        Map<String, String> map = new HashMap<>();
+        for (Map.Entry<String, String> e : entries.entrySet()) {
+            map.put(e.getKey().trim().toLowerCase(Locale.ROOT), e.getValue());
+        }
+        mine = map;
+    }
+
+    /** ترجمة المستخدم للنص كاملاً، أو null. تنرفض إذا غيّرت رموز التنسيق. */
+    static String user(String text) {
+        String found = mine.get(text.trim().toLowerCase(Locale.ROOT));
+        return found != null && Text.sameTokens(text, found) ? found : null;
+    }
+
     /** يرجّع الترجمة مع علامة الترقيم الأخيرة، أو null. */
     static String lookup(String text) {
+        String own = user(text);
+        if (own != null) return own;
         int end = text.length();
         while (end > 0 && ":.!?…".indexOf(text.charAt(end - 1)) >= 0) end--;
         String found = WORDS.get(text.substring(0, end).trim().replaceAll("\\s+", " ")

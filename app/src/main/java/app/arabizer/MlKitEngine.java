@@ -40,6 +40,8 @@ final class MlKitEngine implements Engine {
         List<Callable<String>> jobs = new ArrayList<>();
         for (String text : texts) {
             jobs.add(() -> {
+                String own = Glossary.user(text);
+                if (own != null) return own;
                 try {
                     return Text.offline(text, english, part -> Tasks.await(translator.translate(part)));
                 } catch (Exception e) {

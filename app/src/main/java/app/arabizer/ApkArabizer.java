@@ -90,6 +90,10 @@ final class ApkArabizer {
             throw new IllegalStateException("ما لكيت نصوص قابلة للترجمة. استعمل وضع فوق الشاشة.");
         }
 
+        for (String text : targets.keySet()) {
+            String own = Glossary.user(text);
+            if (own != null) cache.put(text, own);
+        }
         List<String> pending = new ArrayList<>();
         for (String text : targets.keySet()) if (!cache.containsKey(text)) pending.add(text);
         int done = result.total - pending.size();

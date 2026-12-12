@@ -6,6 +6,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
@@ -394,14 +396,14 @@ public class OverlayService extends Service {
         panel = new TextView(this);
         panel.setTextColor(Color.WHITE);
         panel.setBackground(Ui.round(this, 0xFF141A30, 14));
-        panel.setTextSize(18);
+        panel.setTextSize(Settings.of(this).getInt("textSize", 18));
         panel.setPadding(24, 16, 24, 16);
         panel.setTextDirection(View.TEXT_DIRECTION_RTL);
         panel.setText("بانتظار النص…");
         // اللوحة بالجهة المقابلة للمنطقة، واللمس يمر خلالها للعبة
         WindowManager.LayoutParams p = params(size.x, WindowManager.LayoutParams.WRAP_CONTENT);
         p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-        p.alpha = 0.8f;
+        p.alpha = Math.min(0.8f, Settings.of(this).getInt("opacity", 90) / 100f);
         p.gravity = (chosen.centerY() > size.y / 2 ? Gravity.TOP : Gravity.BOTTOM) | Gravity.LEFT;
         windows.addView(panel, p);
         bubble.setText("■");
@@ -520,7 +522,19 @@ public class OverlayService extends Service {
             label.setBackground(Ui.round(this, 0xF2141A30, 6));
             label.setGravity(Gravity.CENTER);
             label.setTextDirection(View.TEXT_DIRECTION_RTL);
-            label.setAutoSizeTextTypeUniformWithConfiguration(8, 22, 1, TypedValue.COMPLEX_UNIT_SP);
+            label.setAutoSizeTextTypeUniformWithConfiguration(8,
+                    Settings.of(this).getInt("textSize", 18) + 4, 1, TypedValue.COMPLEX_UNIT_SP);
+            label.setAlpha(Settings.of(this).getInt("opacity", 90) / 100f);
+            label.setOnClickListener(v -> {
+                session++;
+                hideResults();
+            });
+            label.setOnLongClickListener(v -> {
+                getSystemService(ClipboardManager.class).setPrimaryClip(
+                        ClipData.newPlainText("translation", label.getText()));
+                toast("انتسخ");
+                return true;
+            });
             FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
                     box.width() + 12, Math.max(box.height() + 8, 44), Gravity.TOP | Gravity.LEFT);
             p.leftMargin = box.left - 6;
