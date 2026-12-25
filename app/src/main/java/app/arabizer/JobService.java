@@ -149,6 +149,7 @@ public class JobService extends Service {
             options.language = Settings.language(this);
             options.gameFiles = Settings.of(this).getBoolean("gameFiles", true);
             options.shape = Settings.of(this).getBoolean("shape", false);
+            options.rtl = Settings.of(this).getBoolean("rtl", false);
             try (Engine engine = Settings.engine(this)) {
                 status = "استخراج النصوص وتجهيز المترجم (أول مرة تنزل اللغة)…";
                 result = ApkArabizer.arabize(source, unsigned, engine, cache,

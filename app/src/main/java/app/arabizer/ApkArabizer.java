@@ -33,7 +33,7 @@ final class ApkArabizer {
     private static final int BATCH = 60;
 
     static final class Options {
-        boolean gameFiles, shape;
+        boolean gameFiles, shape, rtl;
         String language;
     }
 
@@ -111,7 +111,7 @@ final class ApkArabizer {
         }
 
         for (Map.Entry<String, List<Consumer<String>>> target : targets.entrySet()) {
-            String arabic = cache.get(target.getKey());
+            String arabic = Text.polish(cache.get(target.getKey()));
             if (arabic == null) continue;
             for (Consumer<String> place : target.getValue()) place.accept(arabic);
             result.translated++;
@@ -120,6 +120,7 @@ final class ApkArabizer {
         result.pairs.putAll(builtIn);
         if (result.translated + result.reused == 0) throw new IllegalStateException("فشلت ترجمة كل النصوص.");
         files.finish();
+        if (options.rtl) enableRtl(apk);
         table.refreshFull();
         apk.writeApk(output);
         return result;
@@ -177,5 +178,12 @@ final class ApkArabizer {
                 add(targets, text, item::setDataAsString);
             }
         }
+    }
+
+    /** يفعّل android:supportsRtl حتى تنعكس واجهة التطبيق (يمين لليسار). */
+    private static void enableRtl(ApkModule apk) {
+        com.reandroid.arsc.chunk.xml.ResXmlElement app = apk.getAndroidManifest().getApplicationElement();
+        if (app == null) return;
+        app.getOrCreateAndroidAttribute("supportsRtl", 0x010103af).setValueAsBoolean(true);
     }
 }

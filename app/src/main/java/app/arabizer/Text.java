@@ -140,4 +140,21 @@ final class Text {
         int start = part.indexOf(core);
         return part.substring(0, start) + engine.translate(core) + part.substring(start + core.length());
     }
+
+    private static final Pattern AR_COMMA = Pattern.compile("(?<=[\\u0600-\\u06ff]),");
+    private static final Pattern AR_QUESTION = Pattern.compile("(?<=[\\u0600-\\u06ff])\\s*\\?");
+    private static final Pattern AR_SEMI = Pattern.compile("(?<=[\\u0600-\\u06ff]);");
+    private static final Pattern SPACE_BEFORE = Pattern.compile("[ \\t]+([،؛؟.!:])");
+    private static final Pattern DOUBLE_SPACE = Pattern.compile("[ \\t]{2,}");
+
+    /** تنظيف علامات الترقيم العربية بعد الترجمة (، ؛ ؟) وإزالة المسافات الزائدة. */
+    static String polish(String arabic) {
+        if (arabic == null || !ARABIC.matcher(arabic).find()) return arabic;
+        String s = AR_COMMA.matcher(arabic).replaceAll("،");
+        s = AR_QUESTION.matcher(s).replaceAll("؟");
+        s = AR_SEMI.matcher(s).replaceAll("؛");
+        s = SPACE_BEFORE.matcher(s).replaceAll("$1");
+        s = DOUBLE_SPACE.matcher(s).replaceAll(" ");
+        return s;
+    }
 }

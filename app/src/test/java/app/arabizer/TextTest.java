@@ -88,4 +88,13 @@ public class TextTest {
         assertTrue(Text.isUserText("start", "Start game"));
         assertTrue(Text.isUserText("jp", "開始"));
     }
+
+    @Test
+    public void polishFixesArabicPunctuation() {
+        assertEquals("مرحبا، كيف حالك؟", Text.polish("مرحبا, كيف حالك ?"));
+        assertEquals("الاسم؛ العمر", Text.polish("الاسم; العمر"));
+        assertEquals("لا تغيّر %1$d, ok?", Text.polish("لا تغيّر %1$d, ok?"));
+        assertEquals("Hello, world?", Text.polish("Hello, world?"));
+        assertEquals("نص مع علامة!", Text.polish("نص  مع علامة !"));
+    }
 }

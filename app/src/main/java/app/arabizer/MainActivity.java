@@ -205,6 +205,7 @@ public class MainActivity extends Activity {
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK));
 
         toggle(choose, "ترجم ملفات اللغة داخل اللعبة (JSON)", "gameFiles", true);
+        toggle(choose, "اعكس اتجاه واجهة التطبيق (يمين لليسار)", "rtl", false);
         toggle(choose, "العربي يطلع مقطّع باللعبة؟ فعّل هذا وعرّب مرة ثانية", "shape", false);
 
         LinearLayout statusCard = Ui.card(this, page);
@@ -444,6 +445,16 @@ public class MainActivity extends Activity {
             background.setRunning(Ui.motion);
         });
         toggle(lookCard, "اهتزاز خفيف عند الضغط", "haptics", true, () -> Ui.load(this));
+
+        LinearLayout about = Ui.card(this, page);
+        Ui.title(about, "ℹ️ عن معرّب");
+        String version = "?";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        Ui.text(about, "الإصدار " + version, 15, Color.WHITE);
+        Ui.text(about, "كل إصدار جديد ينزل تلقائياً بقسم Releases على GitHub.", 13, Ui.MUTED);
 
         LinearLayout space = Ui.card(this, page);
         Ui.title(space, "المساحة");

@@ -31,24 +31,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          VER=$(grep -m1 versionName app/build.gradle | sed 's/.*"\(.*\)".*/\1/')
-          TAG="v${VER}-build${GITHUB_RUN_NUMBER}"
+          VER=$(tr -d '[:space:]' < version.txt)
+          TAG="v${VER}"
           mkdir -p dist
           for f in app/build/outputs/apk/debug/*.apk; do
             case "$f" in
-              *arm64*) cp "$f" dist/Arabizer-arm64-v8a.apk ;;
-              *armeabi*) cp "$f" dist/Arabizer-armeabi-v7a.apk ;;
+              *arm64*) cp "$f" dist/Arabizer-${VER}-arm64-v8a.apk ;;
+              *armeabi*) cp "$f" dist/Arabizer-${VER}-armeabi-v7a.apk ;;
               *) cp "$f" "dist/$(basename "$f")" ;;
             esac
           done
+          # ملاحظات الإصدار من CHANGELOG.md (قسم هذا الإصدار)
+          awk -v v="## ${VER}" '$0==v{p=1;next} /^## /{p=0} p' CHANGELOG.md > notes.md
           {
-            echo "**معرّب ${VER}** (بناء رقم ${GITHUB_RUN_NUMBER})"
             echo
-            echo '- أغلب الجوالات الحديثة: نزّل `Arabizer-arm64-v8a.apk`'
-            echo '- الجوالات القديمة 32-bit: نزّل `Arabizer-armeabi-v7a.apk`'
-            echo '- ثبّته فوق النسخة القديمة وتتحدث بدون فقد الإعدادات.'
-            echo
-            printf 'آخر تغييرات: %s\n' "$COMMIT_MSG"
-          } > notes.md
-          gh release create "$TAG" dist/*.apk --title "معرّب ${VER} (build ${GITHUB_RUN_NUMBER})" \
-            --notes-file notes.md --latest --target "$GITHUB_SHA"
+            echo '**التحميل:** الجوالات الحديثة `arm64-v8a`، والقديمة 32-bit `armeabi-v7a`. ثبّته فوق القديم.'
+            printf '\nآخر بناء (رقم %s): %s\n' "$GITHUB_RUN_NUMBER" "$COMMIT_MSG"
+          } >> notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk --clobber
+            gh release edit "$TAG" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" dist/*.apk --title "معرّب ${VER}" \
+              --notes-file notes.md --latest --target "$GITHUB_SHA"
+          fi

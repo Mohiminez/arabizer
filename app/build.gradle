@@ -1,5 +1,10 @@
 plugins { id "com.android.application" }
 
+// رقم الإصدار من ملف واحد: version.txt (مثل 0.7.0). رقم الكود يتحسب منه: 0.7.0 => 700
+def appVersion = file("../version.txt").text.trim()
+def (vMajor, vMinor, vPatch) = appVersion.tokenize('.').collect { it.toInteger() }
+
+
 android {
     namespace "app.arabizer"
     compileSdk 35
@@ -7,8 +12,8 @@ android {
         applicationId "app.arabizer"
         minSdk 26
         targetSdk 35
-        versionCode 13
-        versionName "11.0"
+        versionCode vMajor * 10000 + vMinor * 100 + vPatch
+        versionName appVersion
     }
     // ARSCLib من المصدر (ينزّله الـworkflow) حتى تطابق دواله الكود
     sourceSets {
