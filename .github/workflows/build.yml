@@ -1,5 +1,10 @@
 name: Build APK
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,3 +26,29 @@ jobs:
       - run: gradle testDebugUnitTest assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with: { name: arabizer-apk, path: app/build/outputs/apk/debug/*.apk }
+      - name: Publish release (automatic)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          VER=$(grep -m1 versionName app/build.gradle | sed 's/.*"\(.*\)".*/\1/')
+          TAG="v${VER}-build${GITHUB_RUN_NUMBER}"
+          mkdir -p dist
+          for f in app/build/outputs/apk/debug/*.apk; do
+            case "$f" in
+              *arm64*) cp "$f" dist/Arabizer-arm64-v8a.apk ;;
+              *armeabi*) cp "$f" dist/Arabizer-armeabi-v7a.apk ;;
+              *) cp "$f" "dist/$(basename "$f")" ;;
+            esac
+          done
+          {
+            echo "**معرّب ${VER}** (بناء رقم ${GITHUB_RUN_NUMBER})"
+            echo
+            echo '- أغلب الجوالات الحديثة: نزّل `Arabizer-arm64-v8a.apk`'
+            echo '- الجوالات القديمة 32-bit: نزّل `Arabizer-armeabi-v7a.apk`'
+            echo '- ثبّته فوق النسخة القديمة وتتحدث بدون فقد الإعدادات.'
+            echo
+            printf 'آخر تغييرات: %s\n' "$COMMIT_MSG"
+          } > notes.md
+          gh release create "$TAG" dist/*.apk --title "معرّب ${VER} (build ${GITHUB_RUN_NUMBER})" \
+            --notes-file notes.md --latest --target "$GITHUB_SHA"

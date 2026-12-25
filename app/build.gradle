@@ -7,8 +7,8 @@ android {
         applicationId "app.arabizer"
         minSdk 26
         targetSdk 35
-        versionCode 11
-        versionName "9.0"
+        versionCode 13
+        versionName "11.0"
     }
     // ARSCLib من المصدر (ينزّله الـworkflow) حتى تطابق دواله الكود
     sourceSets {

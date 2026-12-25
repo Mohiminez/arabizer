@@ -105,6 +105,7 @@ public class OverlayService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        Ui.load(this);
         if (intent == null || "stop".equals(intent.getAction()) || projection != null) {
             if (intent == null || "stop".equals(intent.getAction())) stopSelf();
             return START_NOT_STICKY;
@@ -222,7 +223,8 @@ public class OverlayService extends Service {
         bubble.setText("ع");
         bubble.setTextSize(24);
         bubble.setTextColor(Color.WHITE);
-        bubble.setBackground(Ui.gradient(this, 28));
+        bubble.setBackground(Ui.glassGradient(this, 28));
+        bubble.setElevation(Ui.dp(this, 8));
         bubble.setGravity(Gravity.CENTER);
         WindowManager.LayoutParams p = params(side, side);
         p.y = size.y / 3;
@@ -395,7 +397,7 @@ public class OverlayService extends Service {
         if (engine instanceof GeminiEngine) ((GeminiEngine) engine).quick();
         panel = new TextView(this);
         panel.setTextColor(Color.WHITE);
-        panel.setBackground(Ui.round(this, 0xFF141A30, 14));
+        panel.setBackground(Ui.glass(this, 16));
         panel.setTextSize(Settings.of(this).getInt("textSize", 18));
         panel.setPadding(24, 16, 24, 16);
         panel.setTextDirection(View.TEXT_DIRECTION_RTL);

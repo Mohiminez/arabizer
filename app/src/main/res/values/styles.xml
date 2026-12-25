@@ -7,4 +7,9 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:colorAccent">#8B7CFF</item>
     </style>
+    <style name="Glass" parent="App">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>

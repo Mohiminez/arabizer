@@ -73,7 +73,7 @@ final class AppPicker {
             }
         };
 
-        Dialog dialog = new Dialog(activity, R.style.App);
+        Dialog dialog = new Dialog(activity, R.style.Glass);
         LinearLayout root = Ui.column(activity);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setFitsSystemWindows(true);
@@ -103,6 +103,7 @@ final class AppPicker {
             }
         });
         dialog.setContentView(root);
+        Ui.glassDialog(dialog);
         dialog.show();
     }
 }

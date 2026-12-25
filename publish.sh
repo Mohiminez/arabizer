@@ -16,4 +16,6 @@ gh run watch "$ID" --exit-status || { gh run view "$ID" --log-failed | tail -60;
 rm -rf out && gh run download "$ID" -n arabizer-apk -D out
 APK=$(ls out/*arm64*.apk)
 [ -d "$HOME/storage/downloads" ] && cp "$APK" "$HOME/storage/downloads/arabizer.apk" && echo "انتسخ للتنزيلات: arabizer.apk"
+URL=$(gh release view --json url -q .url 2>/dev/null || true)
+[ -n "$URL" ] && echo "نُشر تلقائياً على Releases: $URL"
 echo "تم: $(pwd)/$APK (للأجهزة القديمة 32-bit استعمل ملف armeabi-v7a)"

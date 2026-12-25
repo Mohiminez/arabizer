@@ -21,12 +21,11 @@ import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CheckBox;
+import android.widget.Switch;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Spinner;
@@ -52,9 +51,11 @@ public class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private EditText key, model;
     private Button pick, installed, cancel, install, save, uninstall;
-    private ProgressBar bar;
+    private RingView ring;
+    private GlassBackground background;
+    private TextView engine;
     private Button copyError;
-    private TextView status, percent, sample, detail, steps;
+    private TextView status, sample, detail, steps;
     private LinearLayout progressCard, resultCard;
     private String message = "";
 
@@ -73,10 +74,7 @@ public class MainActivity extends Activity {
             if (running) {
                 steps.setText(step(1, stage, "قراءة") + "     " + step(2, stage, "ترجمة")
                         + "     " + step(3, stage, "توقيع"));
-                bar.setIndeterminate(stage != 2);
-                bar.setMax(Math.max(total, 1));
-                bar.setProgress(done);
-                percent.setText(stage == 2 && total > 0 ? (done * 100 / total) + "%" : "…");
+                ring.set(total > 0 ? done * 100 / total : 0, stage != 2 || total <= 0);
                 sample.setText(JobService.sample);
                 detail.setText(timing(stage, done, total));
             }
@@ -109,6 +107,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Ui.load(this);
         LinearLayout root = Ui.column(this);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setFitsSystemWindows(true);
@@ -118,18 +117,28 @@ public class MainActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(pad, pad, pad, pad);
-        header.setBackground(Ui.gradient(this, 22));
+        header.setBackground(Ui.glassGradient(this, 26));
+        header.setElevation(Ui.dp(this, 6));
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_fg);
-        header.addView(logo, Ui.dp(this, 68), Ui.dp(this, 68));
+        header.addView(logo, Ui.dp(this, 92), Ui.dp(this, 92));
         LinearLayout names = Ui.column(this);
         names.setPadding(pad, 0, pad, 0);
         Ui.title(names, "معرّب").setTextSize(26);
         Ui.text(names, "عرّب تطبيقاتك وألعابك", 14, Color.WHITE);
+        names.addView(new View(this), 0, Ui.dp(this, 4));
+        engine = new TextView(this);
+        engine.setTextColor(Color.WHITE);
+        engine.setTextSize(12);
+        engine.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
+        engine.setBackground(Ui.round(this, 0x33000000, 12));
+        names.addView(engine);
         header.addView(names);
         Ui.add(root, header, 0);
 
         LinearLayout tabs = new LinearLayout(this);
+        tabs.setBackground(Ui.glass(this, 20));
+        tabs.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         Ui.add(root, tabs, 12);
         FrameLayout pages = new FrameLayout(this);
         root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -148,18 +157,25 @@ public class MainActivity extends Activity {
             chips[i].setTextColor(Color.WHITE);
             chips[i].setGravity(Gravity.CENTER);
             chips[i].setPadding(0, pad * 3 / 4, 0, pad * 3 / 4);
+            Ui.feel(chips[i]);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
-            p.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
             tabs.addView(chips[i], p);
             int index = i;
-            chips[i].setOnClickListener(v -> select(index, scrolls, chips));
+            chips[i].setOnClickListener(v -> {
+                Ui.tick(v);
+                select(index, scrolls, chips, columns, true);
+            });
         }
         buildFilePage(columns[0]);
         buildScreenPage(columns[1]);
         buildSettingsPage(columns[2]);
-        select(0, scrolls, chips);
+        select(0, scrolls, chips, columns, false);
 
-        setContentView(root);
+        background = new GlassBackground(this);
+        FrameLayout shell = new FrameLayout(this);
+        shell.addView(background, new FrameLayout.LayoutParams(-1, -1));
+        shell.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(shell);
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -168,11 +184,15 @@ public class MainActivity extends Activity {
         if (state == null) onNewIntent(getIntent());
     }
 
-    private void select(int index, ScrollView[] scrolls, TextView[] chips) {
+    private void select(int index, ScrollView[] scrolls, TextView[] chips, LinearLayout[] columns,
+                        boolean animate) {
         for (int i = 0; i < 3; i++) {
             scrolls[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
-            chips[i].setBackground(Ui.round(this, i == index ? Ui.ACCENT : Ui.CARD, 14));
+            chips[i].setBackground(i == index ? Ui.glassGradient(this, 16) : null);
+            chips[i].setTypeface(null, i == index ? android.graphics.Typeface.BOLD
+                    : android.graphics.Typeface.NORMAL);
         }
+        if (animate) Ui.reveal(columns[index]);
     }
 
     private void buildFilePage(LinearLayout page) {
@@ -197,15 +217,16 @@ public class MainActivity extends Activity {
 
         progressCard = Ui.card(this, page);
         steps = Ui.text(progressCard, "", 14, Ui.GOOD);
-        percent = Ui.title(progressCard, "");
-        percent.setTextSize(40);
-        percent.setGravity(Gravity.CENTER);
-        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        Ui.add(progressCard, bar, 4);
+        ring = new RingView(this);
+        LinearLayout.LayoutParams ringParams = new LinearLayout.LayoutParams(
+                Ui.dp(this, 150), Ui.dp(this, 150));
+        ringParams.gravity = Gravity.CENTER_HORIZONTAL;
+        ringParams.topMargin = Ui.dp(this, 8);
+        progressCard.addView(ring, ringParams);
         detail = Ui.text(progressCard, "", 13, Ui.MUTED);
         sample = Ui.text(progressCard, "", 14, Color.WHITE);
         sample.setMaxLines(4);
-        sample.setBackground(Ui.round(this, Ui.SOFT, 10));
+        sample.setBackground(Ui.glass(this, 12));
         sample.setPadding(24, 18, 24, 18);
         cancel = Ui.button(progressCard, "إلغاء", false, JobService::cancel);
 
@@ -237,12 +258,25 @@ public class MainActivity extends Activity {
     }
 
     private void toggle(LinearLayout parent, String label, String pref, boolean fallback) {
-        CheckBox box = new CheckBox(this);
+        toggle(parent, label, pref, fallback, null);
+    }
+
+    private void toggle(LinearLayout parent, String label, String pref, boolean fallback,
+                        Runnable changed) {
+        Switch box = new Switch(this);
         box.setText(label);
         box.setTextColor(Color.WHITE);
+        box.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        box.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        box.setTrackTintList(new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Ui.ACCENT, 0x55FFFFFF}));
         box.setChecked(Settings.of(this).getBoolean(pref, fallback));
-        box.setOnCheckedChangeListener((view, on) ->
-                Settings.of(this).edit().putBoolean(pref, on).apply());
+        box.setOnCheckedChangeListener((view, on) -> {
+            Ui.tick(view);
+            Settings.of(this).edit().putBoolean(pref, on).apply();
+            if (changed != null) changed.run();
+        });
         Ui.add(parent, box, 8);
     }
 
@@ -251,12 +285,7 @@ public class MainActivity extends Activity {
         Ui.title(how, "شلون تشتغل؟");
         Ui.text(how, "👆 ضغطة على زر ع: تترجم كل الشاشة\n✋ ضغطة مطولة: ارسم مربع على الحوار ويتترجم تلقائياً\n"
                 + "⏹ الإيقاف من هنا أو من الإشعار", 15, Color.WHITE);
-        CheckBox vision = new CheckBox(this);
-        vision.setText("للخطوط المزخرفة: Gemini يقرأ صورة المربع (يحتاج مفتاح)");
-        vision.setChecked(Settings.of(this).getBoolean("vision", false));
-        vision.setOnCheckedChangeListener((view, on) ->
-                Settings.of(this).edit().putBoolean("vision", on).apply());
-        Ui.add(how, vision, 10);
+        toggle(how, "للخطوط المزخرفة: Gemini يقرأ صورة المربع (يحتاج مفتاح)", "vision", false);
         Ui.button(how, "▶ شغّل الزر العائم", true, this::startOverlay);
         Ui.button(how, "أوقف الزر العائم", false,
                 () -> stopService(new Intent(this, OverlayService.class)));
@@ -382,6 +411,40 @@ public class MainActivity extends Activity {
         slider(look, "حجم الخط", "textSize", 12, 30, 18);
         slider(look, "وضوح الخلفية %", "opacity", 40, 100, 90);
 
+        LinearLayout lookCard = Ui.card(this, page);
+        Ui.title(lookCard, "🎨 المظهر");
+        LinearLayout dots = new LinearLayout(this);
+        dots.setGravity(Gravity.CENTER);
+        int current = Settings.of(this).getInt("theme", 0);
+        for (int i = 0; i < Ui.THEMES.length; i++) {
+            int index = i;
+            TextView dot = new TextView(this);
+            dot.setText(i == current ? "✓" : "");
+            dot.setTextColor(Color.WHITE);
+            dot.setGravity(Gravity.CENTER);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, Ui.THEMES[i]);
+            g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            g.setStroke(Ui.dp(this, i == current ? 3 : 1), i == current ? Color.WHITE : 0x66FFFFFF);
+            dot.setBackground(g);
+            Ui.feel(dot);
+            dot.setOnClickListener(v -> {
+                Ui.tick(v);
+                saveSettings();
+                Settings.of(this).edit().putInt("theme", index).apply();
+                recreate();
+            });
+            LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48));
+            dp.setMargins(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8), 0);
+            dots.addView(dot, dp);
+        }
+        Ui.add(lookCard, dots, 4);
+        toggle(lookCard, "حركة الخلفية والانتقالات", "motion", true, () -> {
+            Ui.load(this);
+            background.setRunning(Ui.motion);
+        });
+        toggle(lookCard, "اهتزاز خفيف عند الضغط", "haptics", true, () -> Ui.load(this));
+
         LinearLayout space = Ui.card(this, page);
         Ui.title(space, "المساحة");
         Ui.button(space, "🧹 امسح ذاكرة الترجمة والملفات", false, this::clearMemory);
@@ -390,12 +453,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        engine.setText(Settings.of(this).getString("key", "").isEmpty()
+                ? "📴 ترجمة الجهاز" : "✨ Gemini متصل");
+        background.setRunning(Ui.motion);
         main.post(refresh);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        background.setRunning(false);
         main.removeCallbacks(refresh);
         saveSettings();
     }
