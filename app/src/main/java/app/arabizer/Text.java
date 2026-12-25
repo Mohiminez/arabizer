@@ -36,6 +36,12 @@ final class Text {
 
     /** ملف JSON داخل assets يخص لغة المصدر، مثل assets/lang/en.json */
     static boolean isLanguageFile(String path, String language) {
+        if ("auto".equals(language)) {
+            for (String l : new String[]{"en", "ja", "zh", "ko", "tr", "ru"}) {
+                if (isLanguageFile(path, l)) return true;
+            }
+            return false;
+        }
         String p = path.toLowerCase(java.util.Locale.ROOT);
         if (!p.startsWith("assets/") || !p.endsWith(".json")) return false;
         String mark;
@@ -156,5 +162,14 @@ final class Text {
         s = SPACE_BEFORE.matcher(s).replaceAll("$1");
         s = DOUBLE_SPACE.matcher(s).replaceAll(" ");
         return s;
+    }
+
+    private static final Pattern TAGS = Pattern.compile("</?[a-zA-Z][^>]*>");
+
+    /** نص منسّق (خط عريض، رابط…) -> نص عادي بدون وسوم، حتى يتترجم بدل ما يبقى إنكليزي. */
+    static String stripMarkup(String xml) {
+        return TAGS.matcher(xml).replaceAll("")
+                .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+                .replace("&apos;", "'").replace("&amp;", "&").trim();
     }
 }

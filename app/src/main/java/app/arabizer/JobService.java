@@ -179,7 +179,9 @@ public class JobService extends Service {
             stage = 4;
             status = "تم ✓ ترجمنا " + result.translated + " من " + result.total
                     + " نص، وأخذنا " + result.reused + " ترجمة عربية جاهزة من التطبيق."
-                    + (result.gameStrings > 0 ? " وبيها " + result.gameStrings + " نص من ملفات اللعبة." : "");
+                    + (result.languages.isEmpty() ? "" : " اللغات المكتشفة: " + result.languages + ".")
+                    + (result.gameStrings > 0 ? " وبيها " + result.gameStrings + " نص من ملفات اللعبة." : "")
+                    + (result.note == null ? "" : "\n⚠️ " + result.note);
         } catch (InterruptedException e) {
             status = "انلغت العملية.";
         } catch (Throwable e) {

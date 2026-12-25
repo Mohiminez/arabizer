@@ -69,7 +69,7 @@ public class OverlayService extends Service {
     private ImageReader reader;
     private TextView bubble;
     private FrameLayout results;
-    private TextRecognizer recognizer;
+    private Ocr recognizer;
     private Engine engine;
     private Point size;
     private boolean busy, destroyed;
@@ -141,7 +141,7 @@ public class OverlayService extends Service {
         display = projection.createVirtualDisplay("arabizer", size.x, size.y,
                 getResources().getConfiguration().densityDpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, main);
-        recognizer = newRecognizer(Settings.language(this));
+        recognizer = Ocr.create(Settings.language(this));
         engine = Settings.engine(this);
         addBubble();
         // تنزيل اللغة وتسخين المترجم قبل أول ضغطة
@@ -158,19 +158,6 @@ public class OverlayService extends Service {
             });
         }
         return START_NOT_STICKY;
-    }
-
-    private static TextRecognizer newRecognizer(String language) {
-        switch (language) {
-            case "ja":
-                return TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
-            case "zh":
-                return TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
-            case "ko":
-                return TextRecognition.getClient(new KoreanTextRecognizerOptions.Builder().build());
-            default:
-                return TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-        }
     }
 
     private Point screenSize() {
@@ -306,12 +293,10 @@ public class OverlayService extends Service {
         try {
             List<Rect> boxes = new ArrayList<>();
             List<String> texts = new ArrayList<>();
-            for (TextBlock block : Tasks.await(recognizer.process(InputImage.fromBitmap(shot, 0)))
-                    .getTextBlocks()) {
-                String text = block.getText().replace('\n', ' ');
-                if (block.getBoundingBox() != null && Text.worthTranslating(text)) {
-                    boxes.add(block.getBoundingBox());
-                    texts.add(text);
+            for (Ocr.Block block : recognizer.read(shot)) {
+                if (Text.worthTranslating(block.text)) {
+                    boxes.add(block.box);
+                    texts.add(block.text);
                 }
             }
             if (texts.isEmpty()) {
@@ -454,8 +439,7 @@ public class OverlayService extends Service {
                     // تكبير الخطوط الصغيرة يحسّن القراءة
                     Bitmap big = frame.getHeight() < 400 ? Bitmap.createScaledBitmap(
                             frame, frame.getWidth() * 2, frame.getHeight() * 2, true) : frame;
-                    String text = Tasks.await(recognizer.process(InputImage.fromBitmap(big, 0)))
-                            .getText().replace('\n', ' ').trim();
+                    String text = recognizer.readText(big);
                     boolean same = candidate != null && (text.isEmpty()
                             ? frame.sameAs(candidateShot) : text.equals(candidate));
                     if (!same) {

@@ -8,8 +8,8 @@ import com.google.mlkit.nl.translate.TranslateLanguage;
 import java.io.File;
 
 final class Settings {
-    static final String[] NAMES = {"إنكليزي", "ياباني", "صيني", "كوري", "تركي", "روسي"};
-    static final String[] CODES = {TranslateLanguage.ENGLISH, TranslateLanguage.JAPANESE,
+    static final String[] NAMES = {"🔍 تلقائي (يكتشف اللغة، حتى لو أكثر من لغة)", "إنكليزي", "ياباني", "صيني", "كوري", "تركي", "روسي"};
+    static final String[] CODES = {"auto", TranslateLanguage.ENGLISH, TranslateLanguage.JAPANESE,
             TranslateLanguage.CHINESE, TranslateLanguage.KOREAN, TranslateLanguage.TURKISH,
             TranslateLanguage.RUSSIAN};
     static final String DEFAULT_MODEL = "gemini-3.8-flash";
@@ -19,7 +19,7 @@ final class Settings {
     }
 
     static String language(Context c) {
-        return CODES[of(c).getInt("language", 0)];
+        return CODES[Math.min(CODES.length - 1, of(c).getInt("language2", 0))];
     }
 
     static File dictionary(Context c) {

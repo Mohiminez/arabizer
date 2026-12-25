@@ -27,6 +27,8 @@ final class ApkArabizer {
     static final class Result {
         String packageName;
         int translated, total, reused, gameStrings;
+        String languages = "";
+        String note;
         final Map<String, String> pairs = new LinkedHashMap<>();
     }
 
@@ -84,10 +86,15 @@ final class ApkArabizer {
             result.gameStrings = files.strings;
         }
         result.packageName = apk.getAndroidManifest().getPackageName();
+        java.util.List<String> paths = new ArrayList<>();
+        for (com.reandroid.archive.InputSource s : apk.getZipEntryMap().listInputSources()) paths.add(s.getAlias());
+        result.note = Frameworks.note(paths);
         result.total = targets.size();
+        result.languages = Detect.summary(targets.keySet());
         result.reused = reused[0];
         if (result.total == 0 && result.reused == 0) {
-            throw new IllegalStateException("ما لكيت نصوص قابلة للترجمة. استعمل وضع فوق الشاشة.");
+            throw new IllegalStateException(result.note != null ? result.note
+                    : "ما لكيت نصوص قابلة للترجمة. استعمل وضع فوق الشاشة.");
         }
 
         for (String text : targets.keySet()) {
@@ -156,9 +163,10 @@ final class ApkArabizer {
     private static void addString(Entry entry, Map<String, List<Consumer<String>>> targets) {
         if (entry.isComplex() || entry.getValueType() != DataType.STRING) return;
         ResValue value = entry.getResValue();
-        // النصوص المنسّقة (خط عريض ونحوه) تفقد تنسيقها، فنتركها
-        if (value.getDataAsPoolString() == null || value.getDataAsPoolString().hasStyle()) return;
+        if (value.getDataAsPoolString() == null) return;
         String text = value.getDataAsString();
+        // النص المنسّق (خط عريض ونحوه) نترجمه كنص عادي: نخسر التنسيق لكن ما يبقى إنكليزي
+        if (value.getDataAsPoolString().hasStyle()) text = Text.stripMarkup(text);
         if (Text.isUserText(entry.getName(), text)) add(targets, text, value::setDataAsString);
     }
 
@@ -171,8 +179,9 @@ final class ApkArabizer {
         while (items.hasNext()) {
             ResValueMap item = items.next();
             if (item.getDataType() != DataType.STRING) continue;
-            if (item.getDataAsPoolString() == null || item.getDataAsPoolString().hasStyle()) continue;
+            if (item.getDataAsPoolString() == null) continue;
             String text = item.getDataAsString();
+            if (item.getDataAsPoolString().hasStyle()) text = Text.stripMarkup(text);
             // كلمة صغيرة الحروف وحدها غالباً قيمة برمجية
             if (Text.isUserText(name, text) && !text.matches("[a-z0-9]+")) {
                 add(targets, text, item::setDataAsString);

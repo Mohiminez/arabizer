@@ -8,42 +8,66 @@ import com.google.mlkit.nl.translate.Translator;
 import com.google.mlkit.nl.translate.TranslatorOptions;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** ترجمة على الجهاز، تشتغل أوفلاين بعد تنزيل اللغة. */
+/**
+ * ترجمة على الجهاز، تشتغل أوفلاين بعد تنزيل اللغة.
+ * source = "auto": يحدد لغة كل نص بنفسه ويحمّل نموذج اللغة عند أول حاجة.
+ */
 final class MlKitEngine implements Engine {
-    private final Translator translator;
-    private final boolean english;
+    private final String fixed;
+    private final Map<String, Translator> translators = new HashMap<>();
+    private final Set<String> ready = new HashSet<>();
     private final ExecutorService pool = Executors.newFixedThreadPool(
             Math.max(2, Math.min(6, Runtime.getRuntime().availableProcessors())));
-    private boolean ready;
 
     MlKitEngine(String source) {
-        english = TranslateLanguage.ENGLISH.equals(source);
-        translator = Translation.getClient(new TranslatorOptions.Builder()
-                .setSourceLanguage(source)
-                .setTargetLanguage(TranslateLanguage.ARABIC)
-                .build());
+        this.fixed = "auto".equals(source) ? null : source;
+    }
+
+    private synchronized Translator translator(String language) throws Exception {
+        Translator t = translators.get(language);
+        if (t == null) {
+            t = Translation.getClient(new TranslatorOptions.Builder()
+                    .setSourceLanguage(language)
+                    .setTargetLanguage(TranslateLanguage.ARABIC)
+                    .build());
+            translators.put(language, t);
+        }
+        if (ready.add(language)) {
+            try {
+                Tasks.await(t.downloadModelIfNeeded(new DownloadConditions.Builder().build()));
+            } catch (Exception e) {
+                ready.remove(language);
+                throw e;
+            }
+        }
+        return t;
     }
 
     @Override
     public List<String> translate(List<String> texts) throws Exception {
-        if (!ready) {
-            Tasks.await(translator.downloadModelIfNeeded(new DownloadConditions.Builder().build()));
-            ready = true;
-        }
-        // عدة نصوص سوا بدل واحد واحد
+        // نحمّل نماذج اللغات المطلوبة أول شي حتى ما تتزاحم الخيوط عليها
+        Set<String> needed = new HashSet<>();
+        for (String text : texts) needed.add(languageOf(text));
+        for (String language : needed) translator(language);
         List<Callable<String>> jobs = new ArrayList<>();
         for (String text : texts) {
             jobs.add(() -> {
                 String own = Glossary.user(text);
                 if (own != null) return own;
+                String language = languageOf(text);
                 try {
-                    return Text.offline(text, english, part -> Tasks.await(translator.translate(part)));
+                    Translator t = translator(language);
+                    return Text.offline(text, "en".equals(language), part -> Tasks.await(t.translate(part)));
                 } catch (Exception e) {
                     return null;
                 }
@@ -54,9 +78,13 @@ final class MlKitEngine implements Engine {
         return out;
     }
 
+    private String languageOf(String text) {
+        return fixed != null ? fixed : Detect.language(text);
+    }
+
     @Override
     public void close() {
         pool.shutdownNow();
-        translator.close();
+        for (Translator t : translators.values()) t.close();
     }
 }

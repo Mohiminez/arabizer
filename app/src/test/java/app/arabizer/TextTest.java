@@ -102,4 +102,38 @@ public class TextTest {
     public void googleFixMarkers() {
         assertEquals("⟦0⟧ x ⟦12⟧", GoogleEngine.fixMarkers("⟦ 0 ⟧ x ⟦12 ⟧"));
     }
+
+    @Test
+    public void detectsLanguageByScript() {
+        assertEquals("en", Detect.language("Play game"));
+        assertEquals("zh", Detect.language("开始游戏"));
+        assertEquals("ja", Detect.language("ゲームを始める"));
+        assertEquals("ja", Detect.language("開始する ゲーム"));
+        assertEquals("ko", Detect.language("게임 시작"));
+        assertEquals("ru", Detect.language("Начать игру"));
+        assertEquals("tr", Detect.language("Oyunu başlat ğ"));
+        assertEquals("zh", Detect.language("开始 Game"));
+        assertEquals("en", Detect.language("%1$d / 100"));
+    }
+
+    @Test
+    public void autoLanguageFilesAndSummary() {
+        assertTrue(Text.isLanguageFile("assets/lang/zh.json", "auto"));
+        assertTrue(Text.isLanguageFile("assets/lang/en.json", "auto"));
+        assertFalse(Text.isLanguageFile("assets/data/items.json", "auto"));
+        assertEquals("صيني 2، إنكليزي 1", Detect.summary(java.util.Arrays.asList("开始", "设置", "Play")));
+    }
+
+    @Test
+    public void stripsMarkupFromStyledStrings() {
+        assertEquals("Tap Play to start & win", Text.stripMarkup("Tap <b>Play</b> to start &amp; win"));
+        assertEquals("a < b", Text.stripMarkup("<i>a</i> &lt; b"));
+    }
+
+    @Test
+    public void detectsGameFrameworks() {
+        assertTrue(Frameworks.note(java.util.Arrays.asList("lib/arm64-v8a/libunity.so", "classes.dex")).contains("Unity"));
+        assertTrue(Frameworks.note(java.util.Arrays.asList("assets/index.android.bundle")).contains("React"));
+        assertEquals(null, Frameworks.note(java.util.Arrays.asList("classes.dex", "res/a.xml")));
+    }
 }

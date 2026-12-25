@@ -382,14 +382,15 @@ public class MainActivity extends Activity {
     private void buildSettingsPage(LinearLayout page) {
         LinearLayout lang = Ui.card(this, page);
         Ui.title(lang, "لغة التطبيق أو اللعبة الأصلية");
+        Ui.text(lang, "اتركها تلقائي: يعرف اللغة بنفسه، وإذا فيه لغتين (مثل صيني وإنكليزي) يترجم الاثنين.", 13, Ui.MUTED);
         Spinner language = new Spinner(this);
         language.setAdapter(new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_dropdown_item, Settings.NAMES));
-        language.setSelection(Settings.of(this).getInt("language", 0));
+        language.setSelection(Settings.of(this).getInt("language2", 0));
         language.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                Settings.of(MainActivity.this).edit().putInt("language", position).apply();
+                Settings.of(MainActivity.this).edit().putInt("language2", position).apply();
             }
 
             @Override
