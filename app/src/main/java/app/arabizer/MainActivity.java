@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     private Button pick, installed, cancel, install, save, uninstall;
     private RingView ring;
     private GlassBackground background;
-    private TextView engine;
+    private TextView engine, glassInfo;
     private Button copyError;
     private TextView status, sample, detail, steps;
     private LinearLayout progressCard, resultCard;
@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
                 sample.setText(JobService.sample);
                 detail.setText(timing(stage, done, total));
             }
+            if (glassInfo != null) glassInfo.setText(Ui.glassStatus());
             pick.setEnabled(!running);
             installed.setEnabled(!running);
             uninstall.setVisibility(JobService.packageName != null ? View.VISIBLE : View.GONE);
@@ -150,6 +151,7 @@ public class MainActivity extends Activity {
             columns[i] = Ui.column(this);
             columns[i].setPadding(0, 0, 0, pad);
             scrolls[i] = new ScrollView(this);
+            scrolls[i].setOnScrollChangeListener((v, x, y, ox, oy) -> Ui.invalidateGlass());
             scrolls[i].addView(columns[i]);
             pages.addView(scrolls[i]);
             chips[i] = new TextView(this);
@@ -412,6 +414,13 @@ public class MainActivity extends Activity {
         slider(look, "حجم الخط", "textSize", 12, 30, 18);
         slider(look, "وضوح الخلفية %", "opacity", 40, 100, 90);
 
+        LinearLayout onlineCard = Ui.card(this, page);
+        Ui.title(onlineCard, "🌐 محرك الترجمة");
+        toggle(onlineCard, "ترجمة Google أونلاين مجانية (أدق من ترجمة الجهاز؛ النصوص تُرسل لـGoogle)",
+                "online", true);
+        Ui.text(onlineCard, "إذا ما أكو نت أو فشل نص، يكمل تلقائياً بترجمة الجهاز. مفتاح Gemini (إن وجد) له الأولوية.",
+                13, Ui.MUTED);
+
         LinearLayout lookCard = Ui.card(this, page);
         Ui.title(lookCard, "🎨 المظهر");
         LinearLayout dots = new LinearLayout(this);
@@ -440,7 +449,11 @@ public class MainActivity extends Activity {
             dots.addView(dot, dp);
         }
         Ui.add(lookCard, dots, 4);
-        toggle(lookCard, "حركة الخلفية والانتقالات", "motion", true, () -> {
+        toggle(lookCard, "زجاج حقيقي بالانكسار (أندرويد 13+، أثقل شوي)", "glassfx", true, () -> {
+            Ui.load(this);
+            Ui.invalidateGlass();
+        });
+        toggle(lookCard, "حركة الخلفية والانتقالات", "motion", !GlassBackground.lowEnd(this), () -> {
             Ui.load(this);
             background.setRunning(Ui.motion);
         });
@@ -454,6 +467,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         Ui.text(about, "الإصدار " + version, 15, Color.WHITE);
+        glassInfo = Ui.text(about, Ui.glassStatus(), 13, Ui.MUTED);
         Ui.text(about, "كل إصدار جديد ينزل تلقائياً بقسم Releases على GitHub.", 13, Ui.MUTED);
 
         LinearLayout space = Ui.card(this, page);
@@ -464,8 +478,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        engine.setText(Settings.of(this).getString("key", "").isEmpty()
-                ? "📴 ترجمة الجهاز" : "✨ Gemini متصل");
+        engine.setText(!Settings.of(this).getString("key", "").isEmpty() ? "✨ Gemini متصل"
+                : Settings.of(this).getBoolean("online", true) ? "🌐 Google أونلاين" : "📴 ترجمة الجهاز");
         background.setRunning(Ui.motion);
         main.post(refresh);
     }

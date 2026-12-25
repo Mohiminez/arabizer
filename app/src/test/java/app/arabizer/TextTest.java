@@ -97,4 +97,9 @@ public class TextTest {
         assertEquals("Hello, world?", Text.polish("Hello, world?"));
         assertEquals("نص مع علامة!", Text.polish("نص  مع علامة !"));
     }
+
+    @Test
+    public void googleFixMarkers() {
+        assertEquals("⟦0⟧ x ⟦12⟧", GoogleEngine.fixMarkers("⟦ 0 ⟧ x ⟦12 ⟧"));
+    }
 }

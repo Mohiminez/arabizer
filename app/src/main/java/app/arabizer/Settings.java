@@ -22,16 +22,18 @@ final class Settings {
         return CODES[of(c).getInt("language", 0)];
     }
 
-    /** Gemini إذا أكو مفتاح، وإلا المترجم الأوفلاين. */
     static File dictionary(Context c) {
         return new File(c.getFilesDir(), "dictionary.json");
     }
 
+    /** Gemini إذا أكو مفتاح، وإلا Google أونلاين (إذا مفعّل)، وإلا المترجم الأوفلاين. */
     static Engine engine(Context c) {
         Glossary.setUser(JobService.load(dictionary(c)));
         String key = of(c).getString("key", "").trim();
         Engine offline = new MlKitEngine(language(c));
-        if (key.isEmpty()) return offline;
+        if (key.isEmpty()) {
+            return of(c).getBoolean("online", true) ? new GoogleEngine(language(c), offline) : offline;
+        }
         return new GeminiEngine(key, of(c).getString("model", DEFAULT_MODEL).trim(), offline);
     }
 }

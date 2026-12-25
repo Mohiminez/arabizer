@@ -1,23 +1,36 @@
 package app.arabizer;
 
 import android.animation.ValueAnimator;
+import android.app.ActivityManager;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
+import android.graphics.Rect;
 import android.graphics.Shader;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
 
-/** خلفية الزجاج: كرات ضوء ملونة تتحرك ببطء خلف البطاقات. */
+/**
+ * خلفية الزجاج: كرات ضوء ملونة ترسم على صورة صغيرة (ربع الدقة).
+ * نفس الصورة تُرسم كخلفية، وتُعطى لشيدر الزجاج حتى تنكسر وتنعكس فيها البطاقات فعلاً.
+ */
 final class GlassBackground extends View {
-    private static final float[] X = {0.15f, 0.88f, 0.5f};
-    private static final float[] Y = {0.12f, 0.45f, 0.95f};
-    private static final float[] R = {0.75f, 0.65f, 0.8f};
+    static final int SCALE = 4;
+    private static final float[] X = {0.12f, 0.92f, 0.45f, 0.85f};
+    private static final float[] Y = {0.10f, 0.32f, 0.62f, 0.95f};
+    private static final float[] SIZE = {1.25f, 1.05f, 1.2f, 1.0f};
 
-    private final Paint[] paints = {new Paint(Paint.ANTI_ALIAS_FLAG), new Paint(Paint.ANTI_ALIAS_FLAG),
-            new Paint(Paint.ANTI_ALIAS_FLAG)};
-    private final float[] radius = new float[3];
+    /** الخلفية الحالية، يقرأها شيدر الزجاج. */
+    static GlassBackground current;
+
+    private Bitmap scene;
+    private Canvas sceneCanvas;
+    private final Paint[] paints = new Paint[4];
+    private final float[] radius = new float[4];
+    private final Paint blit = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Rect dst = new Rect();
     private ValueAnimator animator;
     private float t;
     private int frame;
@@ -25,33 +38,58 @@ final class GlassBackground extends View {
 
     GlassBackground(Context context) {
         super(context);
+        current = this;
+    }
+
+    Bitmap scene() {
+        return scene;
+    }
+
+    /** الجوالات الضعيفة تبدأ بدون حركة الخلفية. */
+    static boolean lowEnd(Context c) {
+        ActivityManager am = c.getSystemService(ActivityManager.class);
+        return (am != null && am.isLowRamDevice()) || Runtime.getRuntime().availableProcessors() < 8;
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        int[] colors = {Ui.ACCENT, Ui.ACCENT2, 0xFF22D3EE};
-        for (int i = 0; i < 3; i++) {
-            radius[i] = Math.max(w, h) * R[i] * 0.6f;
-            // الكرة مرسومة حول (0,0) ونحرّكها بالـcanvas، فما نبني shader كل إطار
-            paints[i].setShader(new RadialGradient(0, 0, Math.max(radius[i], 1),
-                    (colors[i] & 0x00FFFFFF) | 0x88000000, colors[i] & 0x00FFFFFF,
-                    Shader.TileMode.CLAMP));
+        int sw = Math.max(8, w / SCALE), sh = Math.max(8, h / SCALE);
+        if (scene != null) scene.recycle();
+        scene = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
+        sceneCanvas = new Canvas(scene);
+        int[] colors = {Ui.ACCENT, Ui.ACCENT2, 0xFF22D3EE, 0xFFE879F9};
+        for (int i = 0; i < 4; i++) {
+            radius[i] = Math.min(sw, sh) * SIZE[i] / 2f;
+            int rgb = colors[i] & 0x00FFFFFF;
+            paints[i] = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paints[i].setShader(new RadialGradient(0, 0, radius[i],
+                    new int[]{rgb | 0xDD000000, rgb | 0x88000000, rgb},
+                    new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        }
+        renderScene();
+        Ui.invalidateGlass();
+    }
+
+    private void renderScene() {
+        if (sceneCanvas == null) return;
+        int sw = scene.getWidth(), sh = scene.getHeight();
+        sceneCanvas.drawColor(0xFF070A14);
+        for (int i = 0; i < 4; i++) {
+            double a = t * (i % 2 == 0 ? 1 : 2) + i * 1.7;
+            float cx = sw * (X[i] + 0.14f * (float) Math.sin(a));
+            float cy = sh * (Y[i] + 0.09f * (float) Math.cos(a * 0.8 + i));
+            sceneCanvas.save();
+            sceneCanvas.translate(cx, cy);
+            sceneCanvas.drawCircle(0, 0, radius[i], paints[i]);
+            sceneCanvas.restore();
         }
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
-        canvas.drawColor(0xFF090C18);
-        int w = getWidth(), h = getHeight();
-        for (int i = 0; i < 3; i++) {
-            double a = t * (i + 1) + i * 2.1;
-            float cx = w * (X[i] + 0.16f * (float) Math.sin(a));
-            float cy = h * (Y[i] + 0.10f * (float) Math.cos(a * 0.8 + i));
-            canvas.save();
-            canvas.translate(cx, cy);
-            canvas.drawCircle(0, 0, radius[i], paints[i]);
-            canvas.restore();
-        }
+        if (scene == null) return;
+        dst.set(0, 0, getWidth(), getHeight());
+        canvas.drawBitmap(scene, null, dst, blit);
     }
 
     /** يوقف الحركة بالخلفية لتوفير البطارية. */
@@ -59,17 +97,19 @@ final class GlassBackground extends View {
         running = on;
         if (!on || !isAttachedToWindow()) {
             stop();
-            invalidate();
             return;
         }
         if (animator != null) return;
         animator = ValueAnimator.ofFloat(0f, (float) (2 * Math.PI));
-        animator.setDuration(32000);
+        animator.setDuration(40000);
         animator.setInterpolator(new LinearInterpolator());
         animator.setRepeatCount(ValueAnimator.INFINITE);
         animator.addUpdateListener(a -> {
             t = (float) a.getAnimatedValue();
-            if ((++frame & 1) == 0) invalidate(); // نصف الإطارات تكفي
+            if (++frame % 3 != 0) return; // نحو 20 إطار بالثانية تكفي
+            renderScene();
+            invalidate();
+            Ui.invalidateGlass();
         });
         animator.start();
     }
@@ -84,12 +124,14 @@ final class GlassBackground extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        current = this;
         if (running) setRunning(true);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         stop();
+        if (current == this) current = null;
         super.onDetachedFromWindow();
     }
 }

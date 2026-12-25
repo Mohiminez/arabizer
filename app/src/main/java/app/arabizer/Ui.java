@@ -33,7 +33,34 @@ final class Ui {
 
     static int ACCENT = THEMES[0][0], ACCENT2 = THEMES[0][1];
     static final int CARD = 0xFF1A1F35, SOFT = 0xFF272E4A, MUTED = 0xFFB4BBD6, GOOD = 0xFF34D399;
-    static boolean haptics = true, motion = true;
+    static boolean haptics = true, motion = true, glassFx = true;
+    /** حالة شيدر الزجاج: 0 لم يُجرَّب، 1 يعمل، 2 فشل فنرجع للرسم الاحتياطي. */
+    static int shaderState;
+    static boolean shaderBroken;
+    static String shaderError = "";
+    private static final java.util.ArrayList<java.lang.ref.WeakReference<GlassDrawable>> GLASS =
+            new java.util.ArrayList<>();
+
+    static void registerGlass(GlassDrawable d) {
+        GLASS.add(new java.lang.ref.WeakReference<>(d));
+    }
+
+    /** إعادة رسم كل الأسطح الزجاجية (الخلفية تحركت أو تمرّرت الصفحة). */
+    static void invalidateGlass() {
+        for (int i = GLASS.size() - 1; i >= 0; i--) {
+            GlassDrawable d = GLASS.get(i).get();
+            if (d == null) GLASS.remove(i);
+            else d.invalidateSelf();
+        }
+    }
+
+    static String glassStatus() {
+        if (!glassFx) return "الزجاج: مبسّط (مطفي من الإعدادات)";
+        if (Build.VERSION.SDK_INT < 33) return "الزجاج: مبسّط (يحتاج أندرويد 13+ للانكسار الحقيقي)";
+        if (shaderState == 1) return "الزجاج: انكسار حقيقي ✓";
+        if (shaderState == 2) return "الزجاج: مبسّط (فشل الشيدر: " + shaderError + ")";
+        return "الزجاج: قيد التحميل";
+    }
 
     /** يقرأ اللون والخيارات المحفوظة. */
     static void load(Context c) {
@@ -42,7 +69,8 @@ final class Ui {
         ACCENT = THEMES[i][0];
         ACCENT2 = THEMES[i][1];
         haptics = p.getBoolean("haptics", true);
-        motion = p.getBoolean("motion", true);
+        motion = p.getBoolean("motion", !GlassBackground.lowEnd(c));
+        glassFx = p.getBoolean("glassfx", true);
     }
 
     static int dp(Context c, int value) {
@@ -64,13 +92,13 @@ final class Ui {
     }
 
     static Drawable glass(Context c, int radius) {
-        return new GlassDrawable(dp(c, radius), Math.max(1.5f, dp(c, 1)), true);
+        return new GlassDrawable(dp(c, radius), Math.max(2f, dp(c, 1) * 1.4f), true);
     }
 
     /** تدرج اللون الرئيسي مع لمعة زجاجية فوقه. */
     static Drawable glassGradient(Context c, int radius) {
         return new LayerDrawable(new Drawable[]{gradient(c, radius),
-                new GlassDrawable(dp(c, radius), Math.max(1.5f, dp(c, 1)), false)});
+                new GlassDrawable(dp(c, radius), Math.max(2f, dp(c, 1) * 1.4f), false)});
     }
 
     static LinearLayout column(Context c) {
