@@ -85,7 +85,7 @@ final class Ocr {
             }
         }
         if (!any && last != null) throw last;
-        return dedupe(all);
+        return merge(dedupe(all));
     }
 
     /** كل النص بسطر واحد (للمقارنة بالوضع التلقائي). */
@@ -93,6 +93,30 @@ final class Ocr {
         StringBuilder sb = new StringBuilder();
         for (Block b : read(shot)) sb.append(b.text).append(' ');
         return sb.toString().trim();
+    }
+
+    /** يدمج سطور الجملة الواحدة اللي قسمها القارئ على أكثر من مربع. */
+    private static List<Block> merge(List<Block> blocks) {
+        List<Block> sorted = new ArrayList<>(blocks);
+        sorted.sort((x, y) -> x.box.top - y.box.top);
+        List<Block> out = new ArrayList<>();
+        for (Block b : sorted) {
+            boolean joined = false;
+            for (int i = out.size() - 1; i >= 0 && !joined; i--) {
+                Block a = out.get(i);
+                if (Merge.shouldJoin(a.box.left, a.box.top, a.box.right, a.box.bottom, a.text,
+                        b.box.left, b.box.top, b.box.right, b.box.bottom, b.text)) {
+                    Rect u = new Rect(a.box);
+                    u.union(b.box);
+                    boolean cjk = a.text.length() > 0 && b.text.length() > 0
+                            && !"en".equals(Detect.language(a.text + b.text));
+                    out.set(i, new Block(a.text + (cjk ? "" : " ") + b.text, u));
+                    joined = true;
+                }
+            }
+            if (!joined) out.add(b);
+        }
+        return out;
     }
 
     private static List<Block> dedupe(List<Block> blocks) {

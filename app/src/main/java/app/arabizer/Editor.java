@@ -45,6 +45,7 @@ final class Editor {
                     row.setPadding(pad, pad, pad, pad);
                     Ui.text(row, "", 13, Ui.MUTED);
                     Ui.text(row, "", 17, Color.WHITE);
+                    Ui.applyFont(row);
                 }
                 ((TextView) row.getChildAt(0)).setText(visible.get(i));
                 ((TextView) row.getChildAt(1)).setText(pairs.get(visible.get(i)));
@@ -110,6 +111,7 @@ final class Editor {
             }
         });
         dialog.setContentView(root);
+        Ui.applyFont(root);
         Ui.glassDialog(dialog);
         dialog.show();
     }

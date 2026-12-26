@@ -15,3 +15,6 @@
 
 ## الإصدارات
 الرقم من `version.txt` (حالياً 0.8.0) وملاحظاته من `CHANGELOG.md`. كل بناء ناجح ينشر/يحدّث Release بنفس الرقم تلقائياً.
+
+## تراخيص
+خطوط Tajawal (Boutros International) وLalezar (Borna Izadpanah) بترخيص SIL OFL، نصوصها بالمجلد `licenses/`.

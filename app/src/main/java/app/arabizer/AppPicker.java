@@ -66,6 +66,7 @@ final class AppPicker {
                     label.setTextSize(16);
                     label.setPadding(pad, 0, pad, 0);
                     row.addView(label);
+                    Ui.applyFont(row);
                 }
                 ((ImageView) row.getChildAt(0)).setImageDrawable(visible.get(i).icon);
                 ((TextView) row.getChildAt(1)).setText(visible.get(i).name);
@@ -103,6 +104,7 @@ final class AppPicker {
             }
         });
         dialog.setContentView(root);
+        Ui.applyFont(root);
         Ui.glassDialog(dialog);
         dialog.show();
     }

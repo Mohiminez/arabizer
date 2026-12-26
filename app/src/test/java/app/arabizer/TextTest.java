@@ -136,4 +136,109 @@ public class TextTest {
         assertTrue(Frameworks.note(java.util.Arrays.asList("assets/index.android.bundle")).contains("React"));
         assertEquals(null, Frameworks.note(java.util.Arrays.asList("classes.dex", "res/a.xml")));
     }
+
+    @Test
+    public void propertiesFilesAreTranslatedInPlace() {
+        Props p = Props.parse("# menu\nplay=Play game\nbtn.ok=Okay now\nid=12\n");
+        java.util.List<String> seen = new java.util.ArrayList<>();
+        p.walk((value, set) -> {
+            seen.add(value);
+            set.accept("[" + value + "]");
+        });
+        assertTrue(seen.contains("Play game"));
+        assertEquals("# menu\nplay=[Play game]\nbtn.ok=[Okay now]\nid=12\n", p.toString());
+        assertEquals("\\u0645\\u0631", Props.escape("مر"));
+        assertEquals("مر", Props.unescape("\\u0645\\u0631"));
+        assertTrue(Text.isLanguageFile("assets/lang/en.properties", "en"));
+        assertTrue(Text.isLanguageFile("assets/strings_zh.lang", "zh"));
+    }
+
+    @Test
+    public void mergesSplitSentencesButNotMenuItems() {
+        // سطران لنفس الجملة: الأول طويل وما انتهت
+        assertTrue(Merge.shouldJoin(100, 100, 700, 140, "You have found the secret door and now",
+                100, 145, 500, 185, "you must find the key"));
+        // عناصر قائمة قصيرة متراصة
+        assertFalse(Merge.shouldJoin(100, 100, 300, 140, "Play", 100, 150, 400, 190, "Options"));
+        // الأول انتهت جملته
+        assertFalse(Merge.shouldJoin(100, 100, 700, 140, "This sentence is finished here.",
+                100, 145, 500, 185, "Next one starts"));
+        // بعيدان رأسياً
+        assertFalse(Merge.shouldJoin(100, 100, 700, 140, "A long line of dialogue text that goes on",
+                100, 400, 500, 440, "far below"));
+    }
+
+    @Test
+    public void coverPicksBackgroundAndReadableText() {
+        // خلفية بيضاء مع بكسلين سود (حروف): الوسيط يبقى أبيض
+        int[] px = {0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0xFFFFFFFF, 0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF};
+        assertEquals(0xFFFFFFFF, Cover.background(px));
+        assertEquals(0xFF111111, Cover.textOn(0xFFFFFFFF));
+        assertEquals(0xFFFFFFFF, Cover.textOn(0xFF202040));
+        assertEquals(0xFF141A30, Cover.background(new int[0]));
+    }
+
+    @Test
+    public void bubbleExpandsToWhiteBubbleBorder() {
+        // صورة 300x300: خلفية رمادية، فقاعة بيضاء 50..250 بحد أسود
+        java.util.function.IntBinaryOperator px = (x, y) -> {
+            boolean inside = x > 52 && x < 248 && y > 52 && y < 248;
+            boolean border = x >= 48 && x <= 252 && y >= 48 && y <= 252 && !inside;
+            return border ? 0xFF000000 : inside ? 0xFFFFFFFF : 0xFF888888;
+        };
+        int[] r = Bubble.expand(px, 300, 300, new int[]{120, 120, 180, 180}, 0xFFFFFFFF, 200);
+        assertTrue(r[0] <= 70 && r[0] >= 50);
+        assertTrue(r[2] >= 230 && r[2] <= 250);
+        assertTrue(r[1] <= 70 && r[3] >= 230);
+    }
+
+    @Test
+    public void bubbleGroupsOverlappingBoxes() {
+        int[][] boxes = {{100, 100, 200, 300}, {120, 110, 220, 310}, {500, 500, 600, 600}};
+        int[] g = Bubble.groups(boxes);
+        assertEquals(g[0], g[1]);
+        assertNotEquals(g[0], g[2]);
+    }
+
+    @Test
+    public void wavHeaderIsValid() {
+        short[] pcm = {0, 1000, -1000, 32767};
+        byte[] wav = Audio.wav(pcm, 4, 16000);
+        assertEquals(44 + 8, wav.length);
+        assertEquals('R', wav[0]);
+        assertEquals('W', wav[8]);
+        assertEquals(8, wav[40]);               // حجم البيانات
+        assertEquals(0x80, wav[24] & 0xff);     // 16000 = 0x3E80
+        assertEquals(0x3E, wav[25]);
+        assertTrue(Audio.rms(pcm, 4) > 10000);
+        assertEquals(0.0, Audio.rms(new short[8], 8), 0.0);
+    }
+
+    @Test
+    public void mangaFuriganaAndOrder() {
+        // عمود كانجي عريض (100..160) وبجانبه يمين عمود فورِغانا رفيع (162..180)
+        int[][] r = {{100, 100, 160, 400}, {162, 110, 180, 380}, {600, 100, 700, 300}};
+        boolean[] keep = Manga.keepMask(r);
+        assertTrue(keep[0]);
+        assertFalse(keep[1]);
+        assertTrue(keep[2]);
+        // فقاعتان بنفس الصف: اليمين أول
+        int[][] bubbles = {{50, 100, 150, 200}, {400, 110, 500, 210}, {200, 900, 300, 1000}};
+        assertEquals(java.util.Arrays.asList(1, 0, 2), Manga.readingOrder(bubbles, 1200));
+    }
+
+    @Test
+    public void mangaPageChangeIgnoresOurLabels() {
+        int w = 240, h = 400;
+        int[] a = Manga.signature((x, y) -> 0xFFFFFFFF, w, h, 24, 40);
+        int[] same = Manga.signature((x, y) -> 0xFFFFFFFF, w, h, 24, 40);
+        assertFalse(Manga.changed(a, same, null, 10, 0.03));
+        int[] black = Manga.signature((x, y) -> 0xFF000000, w, h, 24, 40);
+        assertTrue(Manga.changed(a, black, null, 28, 0.25));
+        // تغيّر فقط تحت ترجمتنا: نتجاهله
+        int[] under = Manga.signature((x, y) -> (x < 100 && y < 100) ? 0xFF000000 : 0xFFFFFFFF, w, h, 24, 40);
+        boolean[] mask = Manga.covered(w, h, 24, 40, java.util.Collections.singletonList(new int[]{0, 0, 110, 110}));
+        assertFalse(Manga.changed(a, under, mask, 28, 0.0));
+        assertTrue(Manga.changed(a, under, null, 28, 0.0));
+    }
 }

@@ -43,7 +43,7 @@ final class Text {
             return false;
         }
         String p = path.toLowerCase(java.util.Locale.ROOT);
-        if (!p.startsWith("assets/") || !p.endsWith(".json")) return false;
+        if (!p.startsWith("assets/") || !p.matches(".*\\.(json|properties|lang)$")) return false;
         String mark;
         switch (language) {
             case "en": mark = "en|eng|english|en[-_](us|gb)"; break;
@@ -54,9 +54,9 @@ final class Text {
             default: mark = "ru|rus|russian|ru[-_]ru";
         }
         // اسم الملف أو أحد المجلدات هو رمز اللغة، أو ينتهي به (strings_en)
-        String end = "(/|\\.json$)";
+        String end = "(/|\\.(json|properties|lang)$)";
         return p.matches(".*/(" + mark + ")" + end + ".*")
-                || p.matches(".*(lang|locale|local|i18n|string|text|translat)[^/]*[-_.](" + mark + ")\\.json$");
+                || p.matches(".*(lang|locale|local|i18n|string|text|translat)[^/]*[-_.](" + mark + ")\\.(json|properties|lang)$");
     }
 
     static List<String> tokens(String text) {

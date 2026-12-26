@@ -14,6 +14,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.speech.tts.TextToSpeech;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
@@ -81,6 +82,309 @@ public class OverlayService extends Service {
     private String candidate;
     private Bitmap candidateShot;
     private boolean shown;
+    private volatile boolean listening;
+    private android.media.AudioRecord recorder;
+    private TextView subtitle, ear;
+    private final java.util.concurrent.ExecutorService audioNet =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.atomic.AtomicBoolean hearing =
+            new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** ترجمة صوتية حية: نلتقط صوت اللعبة/الفيديو كل 6 ثواني ونرسله لـGemini. */
+    private void toggleListening() {
+        if (listening) {
+            stopListening();
+            return;
+        }
+        if (!(engine instanceof GeminiEngine)) {
+            toast("الترجمة الصوتية تحتاج مفتاح Gemini من الإعدادات");
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 29) {
+            toast("التقاط الصوت يحتاج أندرويد 10 أو أعلى");
+            return;
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            toast("فعّل مفتاح الترجمة الصوتية من الإعدادات ووافق على صلاحية الصوت");
+            return;
+        }
+        try {
+            android.media.AudioPlaybackCaptureConfiguration config =
+                    new android.media.AudioPlaybackCaptureConfiguration.Builder(projection)
+                            .addMatchingUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                            .addMatchingUsage(android.media.AudioAttributes.USAGE_GAME)
+                            .addMatchingUsage(android.media.AudioAttributes.USAGE_UNKNOWN)
+                            .build();
+            android.media.AudioFormat format = new android.media.AudioFormat.Builder()
+                    .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(16000)
+                    .setChannelMask(android.media.AudioFormat.CHANNEL_IN_MONO).build();
+            recorder = new android.media.AudioRecord.Builder().setAudioFormat(format)
+                    .setBufferSizeInBytes(16000 * 2 * 2)
+                    .setAudioPlaybackCaptureConfig(config).build();
+            recorder.startRecording();
+        } catch (Exception e) {
+            toast("ما قدرت ألتقط الصوت: " + e.getMessage());
+            return;
+        }
+        ((GeminiEngine) engine).quick();
+        listening = true;
+        ear.setText("⏹");
+        showSubtitle("🎧 أسمع…");
+        android.media.AudioRecord rec = recorder;
+        new Thread(() -> {
+            short[] chunk = new short[16000 * 6];
+            while (listening) {
+                int filled = 0;
+                while (listening && filled < chunk.length) {
+                    int n = rec.read(chunk, filled, chunk.length - filled);
+                    if (n <= 0) break;
+                    filled += n;
+                }
+                if (!listening || filled < chunk.length / 2) continue;
+                if (Audio.rms(chunk, filled) < 250) continue; // سكوت: ما نصرف طلب
+                if (!hearing.compareAndSet(false, true)) continue; // الطلب السابق ما خلص
+                byte[] wav = Audio.wav(chunk, filled, 16000);
+                audioNet.execute(() -> {
+                    try {
+                        String text = ((GeminiEngine) engine).hearAudio(wav);
+                        if (text != null && !text.isEmpty()) main.post(() -> showSubtitle(text));
+                    } catch (Exception ignored) {
+                        // نكمل بالمقطع الجاي
+                    } finally {
+                        hearing.set(false);
+                    }
+                });
+            }
+        }, "arabizer-audio").start();
+    }
+
+    private void stopListening() {
+        listening = false;
+        ear.setText("🎧");
+        if (recorder != null) {
+            try {
+                recorder.stop();
+            } catch (Exception ignored) {
+                // توقف أصلاً
+            }
+            recorder.release();
+            recorder = null;
+        }
+        if (subtitle != null) {
+            windows.removeView(subtitle);
+            subtitle = null;
+        }
+    }
+
+    private void showSubtitle(String text) {
+        if (destroyed) return;
+        if (subtitle == null) {
+            subtitle = new TextView(this);
+            subtitle.setTextColor(Color.WHITE);
+            subtitle.setBackground(Ui.glass(this, 16));
+            subtitle.setTextSize(Settings.of(this).getInt("textSize", 18));
+            subtitle.setPadding(28, 18, 28, 18);
+            subtitle.setGravity(Gravity.CENTER);
+            subtitle.setTextDirection(View.TEXT_DIRECTION_RTL);
+            WindowManager.LayoutParams p = params(size.x, WindowManager.LayoutParams.WRAP_CONTENT);
+            p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            p.gravity = Gravity.BOTTOM | Gravity.LEFT;
+            p.y = size.y / 12;
+            windows.addView(subtitle, p);
+        }
+        subtitle.setText(text);
+        if (Settings.of(this).getBoolean("tts", false) && !text.startsWith("🎧")) speak(text);
+    }
+
+    private void addEar() {
+        int side = Ui.dp(this, 44);
+        ear = new TextView(this);
+        ear.setText("🎧");
+        ear.setTextSize(20);
+        ear.setTextColor(Color.WHITE);
+        ear.setGravity(Gravity.CENTER);
+        ear.setBackground(Ui.glassGradient(this, 22));
+        ear.setElevation(Ui.dp(this, 6));
+        ear.setOnClickListener(v -> toggleListening());
+        WindowManager.LayoutParams p = params(side, side);
+        p.y = size.y / 3 + Ui.dp(this, 70);
+        windows.addView(ear, p);
+    }
+
+    // ===== قراءة المانغا التلقائية: تقلّب الصفحة وهو يترجم لحاله =====
+    private boolean autopage;
+    private int[] pageSig, lastSig;
+    private int stable;
+    private final List<int[]> shownRects = new ArrayList<>();
+    private final Runnable pageRun = new Runnable() {
+        @Override
+        public void run() {
+            if (!autopage || destroyed) return;
+            pageStep();
+            main.postDelayed(this, 900);
+        }
+    };
+
+    private void startPage() {
+        autopage = true;
+        pageSig = null;
+        lastSig = null;
+        stable = 0;
+        shownRects.clear();
+        bubble.setText("■");
+        toast("قراءة تلقائية: قلّب الصفحة وأنا أترجم");
+        main.post(pageRun);
+    }
+
+    private void stopPage() {
+        autopage = false;
+        main.removeCallbacks(pageRun);
+        session++;
+        hideResults();
+        shownRects.clear();
+        bubble.setText("ع");
+    }
+
+    private void pageStep() {
+        if (busy) return;
+        Bitmap shot = grab(); // null = الشاشة ما تغيرت
+        if (shot == null) return;
+        int w = shot.getWidth(), h = shot.getHeight();
+        int[] sig = Manga.signature((x, y) -> shot.getPixel(x, y), w, h, 24, 40);
+        if (pageSig != null) {
+            boolean[] ignore = Manga.covered(w, h, 24, 40, shownRects); // فيها ترجمتنا
+            if (Manga.changed(sig, pageSig, ignore, 28, 0.25)) { // انقلبت الصفحة
+                hideResults();
+                shownRects.clear();
+                pageSig = null;
+                lastSig = sig;
+                stable = 0;
+            }
+            return;
+        }
+        if (lastSig != null && !Manga.changed(sig, lastSig, null, 10, 0.03)) stable++;
+        else stable = 0;
+        lastSig = sig;
+        if (stable >= 1) { // الصفحة استقرت: نترجمها
+            busy = true;
+            pageSig = sig;
+            bubble.setText("…");
+            worker.execute(() -> translate(shot));
+        }
+    }
+
+    private TextToSpeech tts;
+    private boolean ttsReady;
+
+    private void speak(String text) {
+        if (tts == null) {
+            tts = new TextToSpeech(this, status -> {
+                ttsReady = status == TextToSpeech.SUCCESS
+                        && tts.setLanguage(new java.util.Locale("ar")) >= TextToSpeech.LANG_AVAILABLE;
+                if (!ttsReady) main.post(() -> toast("صوت العربي غير متوفر بالجهاز"));
+                else tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "arabizer");
+            });
+        } else if (ttsReady) {
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "arabizer");
+        }
+    }
+
+    /**
+     * وضع المانغا: لكل نص نكتشف فقاعته البيضاء، وكل نصوص الفقاعة الواحدة تنضم (الأعمدة العمودية
+     * من اليمين لليسار) وتنترجم جملة وحدة، والترجمة تملأ الفقاعة كلها.
+     */
+    private void mangaPass(Bitmap shot, List<Rect> boxes, List<String> texts, List<Integer> colors) {
+        // نشيل الفورِغانا (حروف صغيرة بجانب الكانجي) قبل أي شي
+        int[][] raw = new int[boxes.size()][];
+        for (int i = 0; i < raw.length; i++) {
+            Rect b = boxes.get(i);
+            raw[i] = new int[]{b.left, b.top, b.right, b.bottom};
+        }
+        boolean[] keep = Manga.keepMask(raw);
+        for (int i = keep.length - 1; i >= 0; i--) {
+            if (keep[i]) continue;
+            boxes.remove(i);
+            texts.remove(i);
+            colors.remove(i);
+        }
+        int n = boxes.size();
+        if (n == 0) return;
+        int[][] bubbles = new int[n][];
+        for (int i = 0; i < n; i++) {
+            Rect b = boxes.get(i);
+            int bg = colors.get(i);
+            boolean light = Cover.textOn(bg) == 0xFF111111;
+            bubbles[i] = light ? Bubble.expand((x, y) -> shot.getPixel(x, y), shot.getWidth(),
+                    shot.getHeight(), new int[]{b.left, b.top, b.right, b.bottom}, bg, 160)
+                    : new int[]{b.left, b.top, b.right, b.bottom};
+        }
+        int[] group = Bubble.groups(bubbles);
+        List<Rect> newBoxes = new ArrayList<>();
+        List<String> newTexts = new ArrayList<>();
+        List<Integer> newColors = new ArrayList<>();
+        boolean[] done = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            if (done[i]) continue;
+            List<Integer> members = new ArrayList<>();
+            for (int j = i; j < n; j++) if (!done[j] && group[j] == group[i]) members.add(j);
+            for (int j : members) done[j] = true;
+            members.sort((p, q) -> {
+                Rect a = boxes.get(p), c = boxes.get(q);
+                boolean vertical = a.height() > a.width() * 1.3 && c.height() > c.width() * 1.3;
+                return vertical ? c.right - a.right : (a.top != c.top ? a.top - c.top : a.left - c.left);
+            });
+            StringBuilder text = new StringBuilder();
+            Rect union = null;
+            for (int j : members) {
+                String piece = texts.get(j);
+                if (text.length() > 0 && "en".equals(Detect.language(piece))) text.append(' ');
+                text.append(piece);
+                int[] bb = bubbles[j];
+                Rect r = new Rect(bb[0], bb[1], bb[2], bb[3]);
+                if (union == null) union = r;
+                else union.union(r);
+            }
+            newBoxes.add(union);
+            newTexts.add(text.toString());
+            newColors.add(colors.get(members.get(0)));
+        }
+        // ترتيب القراءة (يمين لليسار) حتى يترجم Gemini الفقاعات كحوار متصل
+        int[][] merged = new int[newBoxes.size()][];
+        for (int i = 0; i < merged.length; i++) {
+            Rect b = newBoxes.get(i);
+            merged[i] = new int[]{b.left, b.top, b.right, b.bottom};
+        }
+        boxes.clear();
+        texts.clear();
+        colors.clear();
+        for (int i : Manga.readingOrder(merged, shot.getHeight())) {
+            boxes.add(newBoxes.get(i));
+            texts.add(newTexts.get(i));
+            colors.add(newColors.get(i));
+        }
+    }
+
+    /** لون الخلفية حول المربع (حلقة خارجه بـ3 بكسل). */
+    private static int sampleBackground(Bitmap shot, Rect box) {
+        int w = shot.getWidth(), h = shot.getHeight();
+        int l = Math.max(0, box.left - 3), t = Math.max(0, box.top - 3);
+        int r = Math.min(w - 1, box.right + 3), b = Math.min(h - 1, box.bottom + 3);
+        List<Integer> px = new ArrayList<>();
+        for (int x = l; x <= r; x += 4) {
+            px.add(shot.getPixel(x, t));
+            px.add(shot.getPixel(x, b));
+        }
+        for (int y = t; y <= b; y += 4) {
+            px.add(shot.getPixel(l, y));
+            px.add(shot.getPixel(r, y));
+        }
+        int[] a = new int[px.size()];
+        for (int i = 0; i < a.length; i++) a[i] = px.get(i);
+        return Cover.background(a);
+    }
+
     private final Map<String, String> memory = new LinkedHashMap<String, String>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
@@ -106,6 +410,7 @@ public class OverlayService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         Ui.load(this);
+        CrashLog.install(this);
         if (intent == null || "stop".equals(intent.getAction()) || projection != null) {
             if (intent == null || "stop".equals(intent.getAction())) stopSelf();
             return START_NOT_STICKY;
@@ -144,6 +449,7 @@ public class OverlayService extends Service {
         recognizer = Ocr.create(Settings.language(this));
         engine = Settings.engine(this);
         addBubble();
+        if (Settings.of(this).getBoolean("audio", false)) addEar();
         // تنزيل اللغة وتسخين المترجم قبل أول ضغطة
         if (!(engine instanceof GeminiEngine)) {
             toast("دا أجهز المترجم…");
@@ -243,6 +549,9 @@ public class OverlayService extends Service {
                     case MotionEvent.ACTION_UP:
                         if (!moved) {
                             if (region != null || selector != null) stopAuto();
+                            else if (autopage) stopPage();
+                            else if (e.getEventTime() - e.getDownTime() <= 600
+                                    && Settings.of(OverlayService.this).getBoolean("autopage", false)) startPage();
                             else if (e.getEventTime() - e.getDownTime() > 600) selectRegion();
                             else capture();
                         }
@@ -293,12 +602,17 @@ public class OverlayService extends Service {
         try {
             List<Rect> boxes = new ArrayList<>();
             List<String> texts = new ArrayList<>();
+            List<Integer> colors = new ArrayList<>();
             for (Ocr.Block block : recognizer.read(shot)) {
                 if (Text.worthTranslating(block.text)) {
                     boxes.add(block.box);
                     texts.add(block.text);
+                    colors.add(sampleBackground(shot, block.box));
                 }
             }
+            boolean manga = Settings.of(this).getBoolean("manga", false);
+            if (engine instanceof GeminiEngine) ((GeminiEngine) engine).manga(manga);
+            if (manga) mangaPass(shot, boxes, texts, colors);
             if (texts.isEmpty()) {
                 main.post(() -> {
                     finishCapture();
@@ -311,10 +625,28 @@ public class OverlayService extends Service {
             for (int from = 0; from < texts.size(); from += step) {
                 int to = Math.min(from + step, texts.size());
                 List<String> part = new ArrayList<>(texts.subList(from, to));
-                List<String> arabic = engine.translate(part);
+                // اللي ترجمناه قبل ما نترجمه مرة ثانية
+                List<String> arabic = new ArrayList<>(Collections.nCopies(part.size(), (String) null));
+                List<String> missing = new ArrayList<>();
+                for (int i = 0; i < part.size(); i++) {
+                    String known = memory.get(part.get(i));
+                    if (known != null) arabic.set(i, known);
+                    else missing.add(part.get(i));
+                }
+                if (!missing.isEmpty()) {
+                    List<String> done = engine.translate(missing);
+                    int k = 0;
+                    for (int i = 0; i < part.size(); i++) {
+                        if (arabic.get(i) != null) continue;
+                        String value = done.get(k++);
+                        arabic.set(i, value);
+                        if (value != null) memory.put(part.get(i), value);
+                    }
+                }
                 List<Rect> places = new ArrayList<>(boxes.subList(from, to));
+                List<Integer> tints = new ArrayList<>(colors.subList(from, to));
                 main.post(() -> {
-                    if (current == session) show(places, arabic);
+                    if (current == session) show(places, arabic, tints);
                 });
             }
             main.post(this::finishCapture);
@@ -413,7 +745,7 @@ public class OverlayService extends Service {
             panel = null;
         }
         region = null;
-        if (bubble != null) bubble.setText("ع");
+        if (bubble != null) bubble.setText(autopage ? "■" : "ع");
     }
 
     /**
@@ -479,7 +811,10 @@ public class OverlayService extends Service {
 
     private void post(int current, String value) {
         main.post(() -> {
-            if (current == session && panel != null) panel.setText(value);
+            if (current == session && panel != null) {
+                panel.setText(value);
+                if (Settings.of(this).getBoolean("tts", false)) speak(value);
+            }
         });
     }
 
@@ -488,7 +823,7 @@ public class OverlayService extends Service {
         if (bubble != null) bubble.setText("ع");
     }
 
-    private void show(List<Rect> boxes, List<String> arabic) {
+    private void show(List<Rect> boxes, List<String> arabic, List<Integer> tints) {
         if (destroyed) return;
         if (results == null) {
             results = new FrameLayout(this);
@@ -497,21 +832,35 @@ public class OverlayService extends Service {
                 session++;
                 hideResults();
             });
-            windows.addView(results, params(size.x, size.y));
+            WindowManager.LayoutParams rp = params(size.x, size.y);
+            if (autopage) rp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; // اللمس يمر لقارئ المانغا
+            windows.addView(results, rp);
         }
         for (int i = 0; i < boxes.size(); i++) {
             if (arabic.get(i) == null) continue;
             Rect box = boxes.get(i);
             TextView label = new TextView(this);
             label.setText(arabic.get(i));
-            label.setTextColor(Color.WHITE);
-            label.setBackground(Ui.round(this, 0xF2141A30, 6));
+            int tint = tints.get(i);
+            label.setTextColor(Cover.textOn(tint));
+            label.setBackground(Ui.round(this, tint, 6));
             label.setGravity(Gravity.CENTER);
             label.setTextDirection(View.TEXT_DIRECTION_RTL);
             label.setAutoSizeTextTypeUniformWithConfiguration(8,
                     Settings.of(this).getInt("textSize", 18) + 4, 1, TypedValue.COMPLEX_UNIT_SP);
             label.setAlpha(Settings.of(this).getInt("opacity", 90) / 100f);
+            if (Settings.of(this).getBoolean("manga", false)) {
+                try {
+                    label.setTypeface(getResources().getFont(R.font.lalezar));
+                } catch (Exception ignored) {
+                    // نبقى على الخط الافتراضي
+                }
+            }
             label.setOnClickListener(v -> {
+                if (Settings.of(this).getBoolean("tts", false)) {
+                    speak(label.getText().toString()); // الضغط يقرأ، والضغط على الخلفية يخفي
+                    return;
+                }
                 session++;
                 hideResults();
             });
@@ -526,6 +875,7 @@ public class OverlayService extends Service {
             p.leftMargin = box.left - 6;
             p.topMargin = box.top - 4;
             results.addView(label, p);
+            if (autopage) shownRects.add(new int[]{box.left, box.top, box.right, box.bottom});
         }
     }
 
@@ -549,6 +899,13 @@ public class OverlayService extends Service {
         if (bubble != null) windows.removeView(bubble);
         if (display != null) display.release();
         if (reader != null) reader.close();
+        autopage = false;
+        listening = false;
+        if (recorder != null) recorder.release();
+        if (ear != null) windows.removeView(ear);
+        if (subtitle != null) windows.removeView(subtitle);
+        audioNet.shutdownNow();
+        if (tts != null) tts.shutdown();
         if (projection != null) projection.stop();
         // نسكّر المحركات بعد ما تخلص أي ترجمة جارية
         worker.execute(() -> {

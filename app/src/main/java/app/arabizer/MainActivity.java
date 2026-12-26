@@ -22,6 +22,7 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.Switch;
+import android.widget.Toast;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -53,7 +54,7 @@ public class MainActivity extends Activity {
     private Button pick, installed, cancel, install, save, uninstall;
     private RingView ring;
     private GlassBackground background;
-    private TextView engine, glassInfo;
+    private TextView engine, glassInfo, crashBanner;
     private Button copyError;
     private TextView status, sample, detail, steps;
     private LinearLayout progressCard, resultCard;
@@ -109,6 +110,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Ui.load(this);
+        CrashLog.install(this);
         LinearLayout root = Ui.column(this);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setFitsSystemWindows(true);
@@ -117,25 +119,46 @@ public class MainActivity extends Activity {
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(pad, pad, pad, pad);
+        int hp = Ui.dp(this, 14);
+        header.setPadding(hp, hp, hp, hp);
         header.setBackground(Ui.glassGradient(this, 26));
-        header.setElevation(Ui.dp(this, 6));
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_fg);
-        header.addView(logo, Ui.dp(this, 92), Ui.dp(this, 92));
+        header.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 72), Ui.dp(this, 72)));
         LinearLayout names = Ui.column(this);
-        names.setPadding(pad, 0, pad, 0);
-        Ui.title(names, "معرّب").setTextSize(26);
-        Ui.text(names, "عرّب تطبيقاتك وألعابك", 14, Color.WHITE);
-        names.addView(new View(this), 0, Ui.dp(this, 4));
+        names.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        TextView appName = Ui.title(names, "معرّب");
+        appName.setTextSize(26);
+        TextView tagline = Ui.text(names, "عرّب أي تطبيق أو لعبة، تلقائياً", 14, 0xFFEAF0FF);
         engine = new TextView(this);
         engine.setTextColor(Color.WHITE);
         engine.setTextSize(12);
-        engine.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
-        engine.setBackground(Ui.round(this, 0x33000000, 12));
-        names.addView(engine);
-        header.addView(names);
+        engine.setGravity(Gravity.CENTER);
+        engine.setPadding(Ui.dp(this, 12), Ui.dp(this, 5), Ui.dp(this, 12), Ui.dp(this, 5));
+        engine.setBackground(Ui.round(this, 0x40000000, 14));
+        LinearLayout.LayoutParams chip = new LinearLayout.LayoutParams(-2, -2);
+        chip.topMargin = Ui.dp(this, 8);
+        chip.gravity = Gravity.START;
+        names.addView(engine, chip);
+        header.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
         Ui.add(root, header, 0);
+        crashBanner = new TextView(this);
+        crashBanner.setText("⚠️ التطبيق انغلق آخر مرة. اضغط هنا لنسخ السبب وابعثه لي");
+        crashBanner.setTextColor(Color.WHITE);
+        crashBanner.setTextSize(14);
+        crashBanner.setPadding(pad, pad / 2, pad, pad / 2);
+        crashBanner.setBackground(Ui.round(this, 0xCCB4232A, 16));
+        crashBanner.setVisibility(View.GONE);
+        crashBanner.setOnClickListener(v -> {
+            String report = CrashLog.last(this);
+            if (report == null) return;
+            ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                    .setPrimaryClip(android.content.ClipData.newPlainText("crash", report));
+            CrashLog.clear(this);
+            crashBanner.setVisibility(View.GONE);
+            Toast.makeText(this, "تم النسخ. الصقه بالمحادثة", Toast.LENGTH_LONG).show();
+        });
+        Ui.add(root, crashBanner, 10);
 
         LinearLayout tabs = new LinearLayout(this);
         tabs.setBackground(Ui.glass(this, 20));
@@ -178,6 +201,7 @@ public class MainActivity extends Activity {
         shell.addView(background, new FrameLayout.LayoutParams(-1, -1));
         shell.addView(root, new FrameLayout.LayoutParams(-1, -1));
         setContentView(shell);
+        Ui.applyFont(shell);
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -270,10 +294,21 @@ public class MainActivity extends Activity {
         box.setText(label);
         box.setTextColor(Color.WHITE);
         box.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
-        box.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
-        box.setTrackTintList(new android.content.res.ColorStateList(
-                new int[][]{{android.R.attr.state_checked}, {}},
-                new int[]{Ui.ACCENT, 0x55FFFFFF}));
+        int tw = Ui.dp(this, 50), th = Ui.dp(this, 28);
+        android.graphics.drawable.StateListDrawable track = new android.graphics.drawable.StateListDrawable();
+        android.graphics.drawable.GradientDrawable trackOn = Ui.gradient(this, 14);
+        trackOn.setSize(tw, th);
+        android.graphics.drawable.GradientDrawable off = Ui.round(this, 0x55FFFFFF, 14);
+        off.setSize(tw, th);
+        off.setStroke(Ui.dp(this, 1), 0x66FFFFFF);
+        track.addState(new int[]{android.R.attr.state_checked}, trackOn);
+        track.addState(new int[]{}, off);
+        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dot.setColor(Color.WHITE);
+        dot.setSize(Ui.dp(this, 22), Ui.dp(this, 22));
+        box.setTrackDrawable(track);
+        box.setThumbDrawable(new android.graphics.drawable.InsetDrawable(dot, Ui.dp(this, 3)));
         box.setChecked(Settings.of(this).getBoolean(pref, fallback));
         box.setOnCheckedChangeListener((view, on) -> {
             Ui.tick(view);
@@ -288,6 +323,16 @@ public class MainActivity extends Activity {
         Ui.title(how, "شلون تشتغل؟");
         Ui.text(how, "👆 ضغطة على زر ع: تترجم كل الشاشة\n✋ ضغطة مطولة: ارسم مربع على الحوار ويتترجم تلقائياً\n"
                 + "⏹ الإيقاف من هنا أو من الإشعار", 15, Color.WHITE);
+        toggle(how, "📖 وضع مانغا/كوميك: يكتشف الفقاعات ويدمج النص العمودي ويملأ الفقاعة", "manga", false);
+        toggle(how, "📚 قراءة تلقائية للمانغا: اضغط الزر مرة، وقلّب الصفحات وهو يترجم كل صفحة لحاله", "autopage", false);
+        toggle(how, "🎧 ترجمة صوتية حية: زر سماعة يترجم صوت اللعبة/الفيديو (يحتاج Gemini)", "audio", false, () -> {
+            if (Settings.of(this).getBoolean("audio", false)
+                    && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 77);
+            }
+        });
+        toggle(how, "🔊 اقرأ الترجمة بصوت عالي (اضغط على النص المترجم)", "tts", false);
         toggle(how, "للخطوط المزخرفة: Gemini يقرأ صورة المربع (يحتاج مفتاح)", "vision", false);
         Ui.button(how, "▶ شغّل الزر العائم", true, this::startOverlay);
         Ui.button(how, "أوقف الزر العائم", false,
@@ -482,6 +527,7 @@ public class MainActivity extends Activity {
         engine.setText(!Settings.of(this).getString("key", "").isEmpty() ? "✨ Gemini متصل"
                 : Settings.of(this).getBoolean("online", true) ? "🌐 Google أونلاين" : "📴 ترجمة الجهاز");
         background.setRunning(Ui.motion);
+        crashBanner.setVisibility(CrashLog.last(this) == null ? View.GONE : View.VISIBLE);
         main.post(refresh);
     }
 

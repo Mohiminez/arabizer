@@ -137,6 +137,29 @@ final class Ui {
         return t;
     }
 
+    private static Typeface family;
+
+    /** خط تجوال لكل النصوص (يحافظ على العريض). */
+    static void applyFont(View v) {
+        if (family == null) {
+            try {
+                family = v.getResources().getFont(R.font.tajawal);
+            } catch (Exception e) {
+                return;
+            }
+        }
+        if (v instanceof TextView) {
+            TextView t = (TextView) v;
+            Typeface cur = t.getTypeface();
+            boolean bold = cur != null && cur.isBold();
+            t.setTypeface(Typeface.create(family, bold ? Typeface.BOLD : Typeface.NORMAL));
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) applyFont(g.getChildAt(i));
+        }
+    }
+
     static void tick(View v) {
         if (haptics) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
     }

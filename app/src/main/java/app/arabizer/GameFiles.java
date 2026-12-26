@@ -40,6 +40,25 @@ final class GameFiles {
             if (data == null) continue;
             String text = new String(data, StandardCharsets.UTF_8);
             if (text.startsWith("\uFEFF")) text = text.substring(1);
+            if (!path.toLowerCase(java.util.Locale.ROOT).endsWith(".json")) {
+                Props props = Props.parse(text);
+                boolean[] edited = {false};
+                props.walk((value, set) -> {
+                    strings++;
+                    found.accept(value, arabic -> {
+                        set.accept(arabic);
+                        edited[0] = true;
+                    });
+                });
+                writers.add(() -> {
+                    if (!edited[0]) return;
+                    ByteInputSource replacement =
+                            new ByteInputSource(props.toString().getBytes(StandardCharsets.UTF_8), path);
+                    replacement.setMethod(source.getMethod());
+                    apk.add(replacement);
+                });
+                continue;
+            }
             Object json;
             try {
                 json = new JSONTokener(text).nextValue();
