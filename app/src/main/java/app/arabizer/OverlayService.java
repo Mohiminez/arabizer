@@ -249,7 +249,7 @@ public class OverlayService extends Service {
 
     private void pageStep() {
         if (busy) return;
-        Bitmap shot = grab(); // null = الشاشة ما تغيرت
+        Bitmap shot = grabAny();
         if (shot == null) return;
         int w = shot.getWidth(), h = shot.getHeight();
         int[] sig = Manga.signature((x, y) -> shot.getPixel(x, y), w, h, 24, 40);
@@ -586,6 +586,15 @@ public class OverlayService extends Service {
         }, 350);
     }
 
+    private Bitmap lastFrame;
+
+    /** آخر إطار معروف (الشاشة الثابتة ما تولّد إطار جديد، فنرجع القديم بدل null). */
+    private Bitmap grabAny() {
+        Bitmap fresh = grab();
+        if (fresh != null) lastFrame = fresh;
+        return lastFrame;
+    }
+
     private Bitmap grab() {
         try (Image image = reader.acquireLatestImage()) {
             if (image == null) return null;
@@ -603,7 +612,17 @@ public class OverlayService extends Service {
             List<Rect> boxes = new ArrayList<>();
             List<String> texts = new ArrayList<>();
             List<Integer> colors = new ArrayList<>();
-            for (Ocr.Block block : recognizer.read(shot)) {
+            recognizer.setBoost(Settings.of(this).getBoolean("manga", false)
+                    || Settings.of(this).getBoolean("autopage", false));
+            long t0 = System.currentTimeMillis();
+            List<Ocr.Block> found = recognizer.read(shot);
+            long ocrMs = System.currentTimeMillis() - t0;
+            int kept0 = 0;
+            for (Ocr.Block block : found) {
+                if (Text.worthTranslating(block.text)) kept0++;
+            }
+            final int foundN = found.size(), keptN = kept0;
+            for (Ocr.Block block : found) {
                 if (Text.worthTranslating(block.text)) {
                     boxes.add(block.box);
                     texts.add(block.text);
@@ -613,6 +632,9 @@ public class OverlayService extends Service {
             boolean manga = Settings.of(this).getBoolean("manga", false);
             if (engine instanceof GeminiEngine) ((GeminiEngine) engine).manga(manga);
             if (manga) mangaPass(shot, boxes, texts, colors);
+            Settings.of(this).edit().putString("diag", "آخر قراءة: " + shot.getWidth() + "×" + shot.getHeight()
+                    + " | OCR " + foundN + " مربع بـ" + ocrMs + "ms | للترجمة " + keptN
+                    + " | بعد دمج الفقاعات " + texts.size()).apply();
             if (texts.isEmpty()) {
                 main.post(() -> {
                     finishCapture();

@@ -54,7 +54,9 @@ public class MainActivity extends Activity {
     private Button pick, installed, cancel, install, save, uninstall;
     private RingView ring;
     private GlassBackground background;
-    private TextView engine, glassInfo, crashBanner;
+    private TextView engine, glassInfo, crashBanner, diagInfo;
+    private LinearLayout updateCard, historyCard;
+    private TextView historyText;
     private Button copyError;
     private TextView status, sample, detail, steps;
     private LinearLayout progressCard, resultCard;
@@ -159,6 +161,13 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "تم النسخ. الصقه بالمحادثة", Toast.LENGTH_LONG).show();
         });
         Ui.add(root, crashBanner, 10);
+
+        updateCard = Ui.column(this);
+        updateCard.setBackground(Ui.glassGradient(this, 22));
+        updateCard.setPadding(pad, pad, pad, pad);
+        updateCard.setVisibility(View.GONE);
+        Ui.add(root, updateCard, 10);
+        UpdateWorker.schedule(this);
 
         LinearLayout tabs = new LinearLayout(this);
         tabs.setBackground(Ui.glass(this, 20));
@@ -282,6 +291,16 @@ public class MainActivity extends Activity {
         Ui.button(fix, "استورد ترجمة معدّلة", false, () -> startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), IMPORT));
+
+        historyCard = Ui.card(this, page);
+        Ui.title(historyCard, "🕘 سجل التعريب");
+        historyText = Ui.text(historyCard, "", 13, Ui.MUTED);
+    }
+
+    private void showHistory() {
+        String h = History.summary(this, 6);
+        historyCard.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
+        historyText.setText(h);
     }
 
     private void toggle(LinearLayout parent, String label, String pref, boolean fallback) {
@@ -514,6 +533,13 @@ public class MainActivity extends Activity {
         }
         Ui.text(about, "الإصدار " + version, 15, Color.WHITE);
         glassInfo = Ui.text(about, Ui.glassStatus(), 13, Ui.MUTED);
+        diagInfo = Ui.text(about, "", 12, Ui.MUTED);
+        diagInfo.setOnLongClickListener(v -> {
+            ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(
+                    android.content.ClipData.newPlainText("diag", diagInfo.getText()));
+            Toast.makeText(this, "تم النسخ", Toast.LENGTH_SHORT).show();
+            return true;
+        });
         Ui.text(about, "كل إصدار جديد ينزل تلقائياً بقسم Releases على GitHub.", 13, Ui.MUTED);
 
         LinearLayout space = Ui.card(this, page);
@@ -529,6 +555,59 @@ public class MainActivity extends Activity {
         background.setRunning(Ui.motion);
         crashBanner.setVisibility(CrashLog.last(this) == null ? View.GONE : View.VISIBLE);
         main.post(refresh);
+        showHistory();
+        String d = Settings.of(this).getString("diag", "");
+        diagInfo.setText(d.isEmpty() ? "" : d + "\n(اضغط مطولاً للنسخ)");
+        new Thread(() -> {
+            UpdateCheck.Info info = UpdateCheck.available(this, false);
+            runOnUiThread(() -> showUpdate(info));
+        }).start();
+    }
+
+    private void showUpdate(UpdateCheck.Info info) {
+        updateCard.removeAllViews();
+        if (info == null || isFinishing()) {
+            updateCard.setVisibility(View.GONE);
+            return;
+        }
+        updateCard.setVisibility(View.VISIBLE);
+        Ui.title(updateCard, "🎉 نزل تحديث جديد: " + info.tag);
+        String notes = info.notes.trim();
+        if (notes.length() > 600) notes = notes.substring(0, 600) + "…";
+        if (!notes.isEmpty()) Ui.text(updateCard, "الجديد:\n" + notes, 13, 0xFFE6EEFF);
+        final Button[] get = new Button[1];
+        if (!info.apk.isEmpty()) {
+            get[0] = Ui.button(updateCard, "⬇️ تحميل وتثبيت", true, () -> {
+                get[0].setEnabled(false);
+                new Thread(() -> {
+                    try {
+                        java.io.File f = UpdateCheck.download(this, info.apk,
+                                pct -> runOnUiThread(() -> get[0].setText("⬇️ " + pct + "%")));
+                        runOnUiThread(() -> {
+                            try {
+                                Installer.install(this, f);
+                            } catch (Exception e) {
+                                Toast.makeText(this, "فشل التثبيت: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                            }
+                            get[0].setEnabled(true);
+                            get[0].setText("⬇️ تحميل وتثبيت");
+                        });
+                    } catch (Exception e) {
+                        runOnUiThread(() -> {
+                            Toast.makeText(this, "فشل التحميل: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                            get[0].setEnabled(true);
+                            get[0].setText("⬇️ تحميل وتثبيت");
+                        });
+                    }
+                }).start();
+            });
+        }
+        Ui.button(updateCard, "🌐 صفحة الإصدار", false, () -> startActivity(
+                new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(info.page))));
+        Ui.button(updateCard, "لاحقاً", false, () -> {
+            Settings.of(this).edit().putString("update_skip", info.tag).apply();
+            updateCard.setVisibility(View.GONE);
+        });
     }
 
     @Override

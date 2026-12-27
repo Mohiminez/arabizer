@@ -3,6 +3,8 @@ plugins { id "com.android.application" }
 // رقم الإصدار من ملف واحد: version.txt (مثل 0.7.0). رقم الكود يتحسب منه: 0.7.0 => 700
 def appVersion = file("../version.txt").text.trim()
 def (vMajor, vMinor, vPatch) = appVersion.tokenize('.').collect { it.toInteger() }
+// مستودع GitHub لفحص التحديثات: GitHub Actions يعطيه تلقائياً (owner/repo)
+def updateRepo = System.getenv("GITHUB_REPOSITORY") ?: ""
 
 
 android {
@@ -14,7 +16,9 @@ android {
         targetSdk 35
         versionCode vMajor * 10000 + vMinor * 100 + vPatch
         versionName appVersion
+        buildConfigField "String", "UPDATE_REPO", "\"${updateRepo}\""
     }
+    buildFeatures { buildConfig true }
     // ARSCLib من المصدر (ينزّله الـworkflow) حتى تطابق دواله الكود
     sourceSets {
         main {

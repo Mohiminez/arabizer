@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -43,6 +44,8 @@
         </service>
         <service android:name=".JobService" android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <service android:name=".UpdateWorker" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".OverlayService" android:exported="false"
             android:foregroundServiceType="mediaProjection" />
     </application>

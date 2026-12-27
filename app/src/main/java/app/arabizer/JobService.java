@@ -176,6 +176,7 @@ public class JobService extends Service {
             Signer.sign(unsigned, output(this));
             packageName = result.packageName;
             save(lastPairs(this), result.pairs);
+            History.add(this, result.packageName, result.translated, result.total, result.languages);
             stage = 4;
             status = "تم ✓ ترجمنا " + result.translated + " من " + result.total
                     + " نص، وأخذنا " + result.reused + " ترجمة عربية جاهزة من التطبيق."

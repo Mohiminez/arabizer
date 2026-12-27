@@ -60,7 +60,34 @@ final class Ocr {
         accepts.add(accept);
     }
 
+    private boolean boost;
+
+    /** يقرأ الصورة مرة ثانية مكبّرة حتى تنقرأ الخطوط الصغيرة (مانغا). */
+    void setBoost(boolean on) {
+        boost = on;
+    }
+
+    /** معامل التكبير: 2x لكن بدون ما يتعدى 3200 بكسل. */
+    static float boostScale(int w, int h) {
+        return Math.max(1f, Math.min(2f, 3200f / Math.max(w, h)));
+    }
+
     List<Block> read(Bitmap shot) throws Exception {
+        List<Block> all = new ArrayList<>(pass(shot, 1f));
+        float k = boostScale(shot.getWidth(), shot.getHeight());
+        if (boost && k > 1.2f) {
+            try {
+                Bitmap big = Bitmap.createScaledBitmap(shot, Math.round(shot.getWidth() * k),
+                        Math.round(shot.getHeight() * k), true);
+                all.addAll(pass(big, k));
+                big.recycle();
+            } catch (OutOfMemoryError | Exception ignored) { // نكتفي بالقراءة العادية
+            }
+        }
+        return merge(dedupe(all));
+    }
+
+    private List<Block> pass(Bitmap shot, float k) throws Exception {
         InputImage image = InputImage.fromBitmap(shot, 0);
         List<Task<com.google.mlkit.vision.text.Text>> tasks = new ArrayList<>();
         for (TextRecognizer r : readers) tasks.add(r.process(image)); // كلها تشتغل بالتوازي
@@ -81,11 +108,14 @@ final class Ocr {
                 String text = b.getText().replace('\n', ' ');
                 if (b.getBoundingBox() == null || text.trim().isEmpty()) continue;
                 if (!accept.isEmpty() && !accept.contains(Detect.language(text))) continue;
-                all.add(new Block(text, b.getBoundingBox()));
+                Rect r = new Rect(b.getBoundingBox());
+                if (k != 1f) r = new Rect(Math.round(r.left / k), Math.round(r.top / k),
+                        Math.round(r.right / k), Math.round(r.bottom / k));
+                all.add(new Block(text, r));
             }
         }
         if (!any && last != null) throw last;
-        return merge(dedupe(all));
+        return all;
     }
 
     /** كل النص بسطر واحد (للمقارنة بالوضع التلقائي). */

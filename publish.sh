@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 git add -A
 git commit -qm "build" || true
 if git remote get-url origin >/dev/null 2>&1; then git push -q origin main
-else gh repo create arabizer --private --source . --push; fi
+else gh repo create arabizer --public --source . --push; fi
 SHA=$(git rev-parse HEAD); ID=""
 for i in $(seq 30); do
   ID=$(gh run list --commit "$SHA" --limit 1 --json databaseId -q '.[0].databaseId')

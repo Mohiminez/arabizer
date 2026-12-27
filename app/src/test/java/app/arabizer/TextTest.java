@@ -241,4 +241,22 @@ public class TextTest {
         assertFalse(Manga.changed(a, under, mask, 28, 0.0));
         assertTrue(Manga.changed(a, under, null, 28, 0.0));
     }
+
+    @Test
+    public void updateVersions() {
+        assertTrue(UpdateCheck.newer("v0.8.1", "0.8.0"));
+        assertTrue(UpdateCheck.newer("0.10.0", "0.9.9"));
+        assertTrue(UpdateCheck.newer("v1.0.0", "0.99.99"));
+        assertFalse(UpdateCheck.newer("v0.8.0", "0.8.0"));
+        assertFalse(UpdateCheck.newer("0.7.9", "0.8.0"));
+        assertFalse(UpdateCheck.newer("garbage", "0.8.0"));
+        assertEquals(1, UpdateCheck.parse("v0.8.1-beta")[2]);
+    }
+
+    @Test
+    public void boostScale() {
+        assertEquals(2f, Ocr.boostScale(1080, 1600), 0.001f);
+        assertEquals(1.33f, Ocr.boostScale(1200, 2400), 0.01f);
+        assertEquals(1f, Ocr.boostScale(4000, 3000), 0.001f);
+    }
 }
