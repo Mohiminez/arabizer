@@ -123,8 +123,7 @@ public class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         int hp = Ui.dp(this, 10);
         header.setPadding(hp, hp, hp, hp);
-        header.setBackground(Ui.glassGradient(this, 26));
-        ImageView logo = new ImageView(this);
+                ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_fg);
         header.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
         LinearLayout names = Ui.column(this);
@@ -144,7 +143,7 @@ public class MainActivity extends Activity {
         header.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
         Ui.add(root, header, 0);
         crashBanner = new TextView(this);
-        crashBanner.setText("⚠️ التطبيق انغلق آخر مرة. اضغط هنا لنسخ السبب وابعثه لي");
+        crashBanner.setText("التطبيق انغلق آخر مرة. اضغط هنا لنسخ السبب وابعثه لي");
         crashBanner.setTextColor(Color.WHITE);
         crashBanner.setTextSize(14);
         crashBanner.setPadding(pad, pad / 2, pad, pad / 2);
@@ -181,6 +180,9 @@ public class MainActivity extends Activity {
             columns[i] = Ui.column(this);
             columns[i].setPadding(0, 0, 0, pad);
             scrolls[i] = new ScrollView(this);
+            scrolls[i].setVerticalFadingEdgeEnabled(true);
+            scrolls[i].setFadingEdgeLength(Ui.dp(this, 28));
+            scrolls[i].setVerticalScrollBarEnabled(false);
             scrolls[i].setOnScrollChangeListener((v, x, y, ox, oy) -> Ui.invalidateGlass());
             scrolls[i].addView(columns[i]);
             pages.addView(scrolls[i]);
@@ -236,19 +238,19 @@ public class MainActivity extends Activity {
     private void buildFilePage(LinearLayout page) {
         LinearLayout choose = Ui.card(this, page);
         Ui.title(choose, "شنو تريد تعرّب؟");
-        installed = Ui.button(choose, "📱 تطبيق أو لعبة مثبتة", true,
+        installed = Ui.button(choose, "تطبيق أو لعبة مثبتة", true,
                 () -> AppPicker.show(this, id -> startJob(null, id)));
-        pick = Ui.button(choose, "📂 ملف APK / XAPK / APKS", false, () -> startActivityForResult(
+        pick = Ui.button(choose, "ملف APK / XAPK / APKS", false, () -> startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK));
 
         toggle(choose, "ترجم ملفات اللغة داخل اللعبة (JSON)", "gameFiles", true);
         toggle(choose, "اعكس اتجاه واجهة التطبيق (يمين لليسار)", "rtl", false);
-        toggle(choose, "العربي يطلع مقطّع باللعبة؟ فعّل هذا وعرّب مرة ثانية", "shape", false);
+        toggle(choose, "أصلح العربي المقطّع باللعبة", "shape", false);
 
         LinearLayout statusCard = Ui.card(this, page);
         status = Ui.text(statusCard, "", 15, Color.WHITE);
-        copyError = Ui.button(statusCard, "📋 انسخ تفاصيل الخطأ", false, () -> {
+        copyError = Ui.button(statusCard, "انسخ تفاصيل الخطأ", false, () -> {
             getSystemService(ClipboardManager.class)
                     .setPrimaryClip(ClipData.newPlainText("error", JobService.error));
             message = "انتسخ. الصقه بالمحادثة.";
@@ -270,12 +272,12 @@ public class MainActivity extends Activity {
         cancel = Ui.button(progressCard, "إلغاء", false, JobService::cancel);
 
         resultCard = Ui.card(this, page);
-        Ui.title(resultCard, "الملف المعرّب جاهز 🎉");
+        Ui.title(resultCard, "الملف المعرّب جاهز ");
         uninstall = Ui.button(resultCard, "١. امسح النسخة الأصلية (تروح بياناتها)", false,
                 () -> startActivity(new Intent(Intent.ACTION_DELETE,
                         Uri.parse("package:" + JobService.packageName))));
         install = Ui.button(resultCard, "٢. ثبّت المعرّبة", true, this::installResult);
-        save = Ui.button(resultCard, "💾 احفظ الملف", false, () -> startActivityForResult(
+        save = Ui.button(resultCard, "احفظ الملف", false, () -> startActivityForResult(
                 new Intent(Intent.ACTION_CREATE_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("application/vnd.android.package-archive")
@@ -284,8 +286,8 @@ public class MainActivity extends Activity {
         LinearLayout fix = Ui.card(this, page);
         Ui.title(fix, "صحّح الترجمة");
         Ui.text(fix, "عدّل أي نص من المحرر ثم أعد بناء الملف، أو صدّر واستورد.", 13, Ui.MUTED);
-        Ui.button(fix, "✏️ محرر الترجمة", true, () -> Editor.show(this, this::rebuild));
-        Ui.button(fix, "🛟 احفظ نسخة من الأصلي (قبل المسح)", false, this::backup);
+        Ui.button(fix, "محرر الترجمة", true, () -> Editor.show(this, this::rebuild));
+        Ui.button(fix, "احفظ نسخة من الأصلي (قبل المسح)", false, this::backup);
         Ui.button(fix, "صدّر ترجمة آخر تطبيق", false, () -> startActivityForResult(
                 new Intent(Intent.ACTION_CREATE_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
@@ -296,7 +298,7 @@ public class MainActivity extends Activity {
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), IMPORT));
 
         historyCard = Ui.card(this, page);
-        Ui.title(historyCard, "🕘 سجل التعريب");
+        Ui.title(historyCard, "سجل التعريب");
         historyText = Ui.text(historyCard, "", 13, Ui.MUTED);
     }
 
@@ -343,21 +345,21 @@ public class MainActivity extends Activity {
     private void buildScreenPage(LinearLayout page) {
         LinearLayout how = Ui.card(this, page);
         Ui.title(how, "شلون تشتغل؟");
-        Ui.text(how, "👆 ضغطة على زر ع: تترجم كل الشاشة\n✋ ضغطة مطولة: ارسم مربع على الحوار ويتترجم تلقائياً\n"
-                + "⏹ الإيقاف من هنا أو من الإشعار", 15, Color.WHITE);
-        toggle(how, "📖 وضع مانغا/كوميك: يكتشف الفقاعات ويدمج النص العمودي ويملأ الفقاعة", "manga", false);
-        toggle(how, "👁️ رؤية Gemini للصفحة كاملة (الأقوى للمانغا): يقرأ العمودي والصغير بطلب وحد، يحتاج مفتاح", "pagevision", true);
-        toggle(how, "📚 قراءة تلقائية للمانغا: اضغط الزر مرة، وقلّب الصفحات وهو يترجم كل صفحة لحاله", "autopage", false);
-        toggle(how, "🎧 ترجمة صوتية حية: زر سماعة يترجم صوت اللعبة/الفيديو (يحتاج Gemini)", "audio", false, () -> {
+        Ui.text(how, "ضغطة على زر ع: تترجم كل الشاشة\n✋ ضغطة مطولة: ارسم مربع على الحوار ويتترجم تلقائياً\n"
+                + "الإيقاف من هنا أو من الإشعار", 15, Color.WHITE);
+        toggle(how, "وضع المانغا والكوميك", "manga", false);
+        toggle(how, "رؤية Gemini للمانغا (يحتاج مفتاح)", "pagevision", true);
+        toggle(how, "ترجمة تلقائية عند قلب الصفحة", "autopage", false);
+        toggle(how, "ترجمة الصوت الحي (Gemini)", "audio", false, () -> {
             if (Settings.of(this).getBoolean("audio", false)
                     && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                     != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 77);
             }
         });
-        toggle(how, "🔊 اقرأ الترجمة بصوت عالي (اضغط على النص المترجم)", "tts", false);
-        toggle(how, "للخطوط المزخرفة: Gemini يقرأ صورة المربع (يحتاج مفتاح)", "vision", false);
-        Ui.button(how, "▶ شغّل الزر العائم", true, this::startOverlay);
+        toggle(how, "نطق الترجمة عند الضغط", "tts", false);
+        toggle(how, "خطوط مزخرفة (Gemini)", "vision", false);
+        Ui.button(how, "شغّل الزر العائم", true, this::startOverlay);
         Ui.button(how, "أوقف الزر العائم", false,
                 () -> stopService(new Intent(this, OverlayService.class)));
     }
@@ -383,7 +385,7 @@ public class MainActivity extends Activity {
 
     private void buildDictionaryCard(LinearLayout page) {
         LinearLayout card = Ui.card(this, page);
-        Ui.title(card, "📖 قاموسي");
+        Ui.title(card, "قاموسي");
         Ui.text(card, "ثبّت ترجمة أي كلمة أو جملة، أو أبقِ اسم اللعبة كما هو. لها الأولوية على المترجم.",
                 13, Ui.MUTED);
         EditText source = field(card, "النص الأصلي", "");
@@ -484,23 +486,25 @@ public class MainActivity extends Activity {
         slider(look, "وضوح الخلفية %", "opacity", 40, 100, 90);
 
         LinearLayout onlineCard = Ui.card(this, page);
-        Ui.title(onlineCard, "🌐 محرك الترجمة");
-        toggle(onlineCard, "ترجمة Google أونلاين مجانية (أدق من ترجمة الجهاز؛ النصوص تُرسل لـGoogle)",
+        Ui.title(onlineCard, "محرك الترجمة");
+        toggle(onlineCard, "ترجمة Google أونلاين",
                 "online", true);
         toggle(onlineCard, "نموذج ذكاء اصطناعي داخل التطبيق (أوفلاين)", "local", false);
-        TextView state = Ui.text(onlineCard, Llama.file(this).exists() ? "النموذج جاهز ✓" : "الحجم 806MB، ينزل مرة وحدة", 13, Ui.GOOD);
-        Ui.button(onlineCard, "نزّل النموذج", false,
-                () -> {
-                    getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    Llama.download(getApplicationContext(), t -> runOnUiThread(() -> state.setText(t)));
-                });
+        toggle(onlineCard, "نموذج أكبر وأدق (2.5GB، يحتاج رام عالي)", "big", false);
+        TextView state = Ui.text(onlineCard, Llama.ready(this) ? "النموذج جاهز ✓" : "النموذج ينزل مرة وحدة", 13, Ui.GOOD);
+        Ui.button(onlineCard, "نزّل النموذج", false, () -> {
+            saveSettings();
+            state.setText(Llama.download(getApplicationContext()));
+        });
         Ui.text(onlineCard, "إذا ما أكو نت أو فشل نص، يكمل تلقائياً بترجمة الجهاز. مفتاح Gemini (إن وجد) له الأولوية.",
                 13, Ui.MUTED);
 
         LinearLayout lookCard = Ui.card(this, page);
-        Ui.title(lookCard, "🎨 المظهر");
+        Ui.title(lookCard, "المظهر");
         LinearLayout dots = new LinearLayout(this);
         dots.setGravity(Gravity.CENTER);
+        dots.setBaselineAligned(false);
+        dots.setPadding(0, 0, 0, Ui.dp(this, 8));
         int current = Settings.of(this).getInt("theme", 0);
         for (int i = 0; i < Ui.THEMES.length; i++) {
             int index = i;
@@ -525,7 +529,7 @@ public class MainActivity extends Activity {
             dots.addView(dot, dp);
         }
         Ui.add(lookCard, dots, 4);
-        toggle(lookCard, "زجاج حقيقي بالانكسار (أندرويد 13+، أثقل شوي)", "glassfx", true, () -> {
+        toggle(lookCard, "زجاج بالانكسار", "glassfx", true, () -> {
             Ui.load(this);
             Ui.invalidateGlass();
         });
@@ -536,7 +540,7 @@ public class MainActivity extends Activity {
         toggle(lookCard, "اهتزاز خفيف عند الضغط", "haptics", true, () -> Ui.load(this));
 
         LinearLayout about = Ui.card(this, page);
-        Ui.title(about, "ℹ️ عن معرّب");
+        Ui.title(about, "عن معرّب");
         String version = "?";
         try {
             version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
@@ -555,14 +559,14 @@ public class MainActivity extends Activity {
 
         LinearLayout space = Ui.card(this, page);
         Ui.title(space, "المساحة");
-        Ui.button(space, "🧹 امسح ذاكرة الترجمة والملفات", false, this::clearMemory);
+        Ui.button(space, "امسح ذاكرة الترجمة والملفات", false, this::clearMemory);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         engine.setText(!Settings.of(this).getString("key", "").isEmpty() ? "✨ Gemini متصل"
-                : Settings.of(this).getBoolean("online", true) ? "🌐 Google أونلاين" : "📴 ترجمة الجهاز");
+                : Settings.of(this).getBoolean("online", true) ? "Google أونلاين" : "ترجمة الجهاز");
         background.setRunning(Ui.motion);
         crashBanner.setVisibility(CrashLog.last(this) == null ? View.GONE : View.VISIBLE);
         main.post(refresh);
@@ -582,7 +586,7 @@ public class MainActivity extends Activity {
             return;
         }
         updateCard.setVisibility(View.VISIBLE);
-        Ui.title(updateCard, "🎉 نزل تحديث جديد: " + info.tag);
+        Ui.title(updateCard, "نزل تحديث جديد: " + info.tag);
         String notes = info.notes.trim();
         if (notes.length() > 600) notes = notes.substring(0, 600) + "…";
         if (!notes.isEmpty()) Ui.text(updateCard, "الجديد:\n" + notes, 13, 0xFFE6EEFF);
@@ -613,7 +617,7 @@ public class MainActivity extends Activity {
                 }).start();
             });
         }
-        Ui.button(updateCard, "🌐 صفحة الإصدار", false, () -> startActivity(
+        Ui.button(updateCard, "صفحة الإصدار", false, () -> startActivity(
                 new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(info.page))));
         Ui.button(updateCard, "لاحقاً", false, () -> {
             Settings.of(this).edit().putString("update_skip", info.tag).apply();

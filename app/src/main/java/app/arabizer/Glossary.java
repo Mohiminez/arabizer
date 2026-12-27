@@ -51,7 +51,9 @@ final class Glossary {
             + "logout=تسجيل الخروج;log out=تسجيل الخروج;account=الحساب;profile=الملف الشخصي;"
             + "password=كلمة المرور;username=اسم المستخدم;name=الاسم;email=البريد الإلكتروني;"
             + "search=بحث;share=مشاركة;send=إرسال;rate us=قيّمنا;more=المزيد;all=الكل;new=جديد;"
-            + "error=خطأ;warning=تحذير;success=تم بنجاح;no internet connection=لا يوجد اتصال بالإنترنت";
+            + "error=خطأ;warning=تحذير;success=تم بنجاح;no internet connection=لا يوجد اتصال بالإنترنت;"
+            // حوارات ومانغا وألعاب
+            + "thank you=شكراً لك;thanks=شكراً;sorry=آسف;i'm sorry=أنا آسف;hello=مرحباً;hi=أهلاً;goodbye=وداعاً;wait=انتظر;stop=توقف;look out=احترس;watch out=انتبه;run=اهرب;what=ماذا;what the=ما هذا;why=لماذا;who are you=من أنت;no way=مستحيل;really=حقاً;come on=هيا;shut up=اخرس;let's go=هيا بنا;of course=بالطبع;i see=فهمت;i know=أعرف;i don't know=لا أعرف;damn=تباً;huh=هاه;hmm=همم;wow=واو;oh=أوه;are you ok=هل أنت بخير;are you okay=هل أنت بخير;new quest=مهمة جديدة;side quest=مهمة جانبية;main quest=المهمة الرئيسية;save point=نقطة حفظ;checkpoint=نقطة تفتيش;difficulty=الصعوبة;easy=سهل;normal=عادي;hard=صعب;stats=الإحصائيات;crafting=الصناعة;craft=اصنع;repair=إصلاح;use=استخدم;drop=ارمِ;talk=تحدّث;interact=تفاعل;jump=اقفز;reload=أعد التلقيم;aim=صوّب;shoot=أطلق;map=الخريطة;items=العناصر;key=المفتاح;log=السجل;mail=البريد;event=الحدث;events=الأحداث;offer=العرض;summon=استدعاء;heroes=الأبطال;hero=البطل;auto=تلقائي;claim all=استلم الكل;sold out=نفدت الكمية;max=الحد الأقصى";
         for (String pair : data.split(";")) {
             int at = pair.indexOf('=');
             WORDS.put(pair.substring(0, at), pair.substring(at + 1));

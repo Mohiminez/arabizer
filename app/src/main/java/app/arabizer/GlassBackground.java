@@ -57,13 +57,13 @@ final class GlassBackground extends View {
         if (scene != null) scene.recycle();
         scene = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
         sceneCanvas = new Canvas(scene);
-        int[] colors = {Ui.ACCENT, Ui.ACCENT2, 0xFF22D3EE, 0xFFE879F9};
+        int[] colors = {Ui.ACCENT, Ui.ACCENT2, Ui.ACCENT, Ui.ACCENT2};
         for (int i = 0; i < 4; i++) {
             radius[i] = Math.min(sw, sh) * SIZE[i] / 2f;
             int rgb = colors[i] & 0x00FFFFFF;
             paints[i] = new Paint(Paint.ANTI_ALIAS_FLAG);
             paints[i].setShader(new RadialGradient(0, 0, radius[i],
-                    new int[]{rgb | 0xDD000000, rgb | 0x88000000, rgb},
+                    new int[]{rgb | 0x55000000, rgb | 0x22000000, rgb},
                     new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
         }
         renderScene();

@@ -8,7 +8,7 @@ import com.google.mlkit.nl.translate.TranslateLanguage;
 import java.io.File;
 
 final class Settings {
-    static final String[] NAMES = {"🔍 تلقائي (يكتشف اللغة، حتى لو أكثر من لغة)", "إنكليزي", "ياباني", "صيني", "كوري", "تركي", "روسي"};
+    static final String[] NAMES = {"تلقائي", "إنكليزي", "ياباني", "صيني", "كوري", "تركي", "روسي"};
     static final String[] CODES = {"auto", TranslateLanguage.ENGLISH, TranslateLanguage.JAPANESE,
             TranslateLanguage.CHINESE, TranslateLanguage.KOREAN, TranslateLanguage.TURKISH,
             TranslateLanguage.RUSSIAN};

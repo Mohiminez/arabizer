@@ -73,7 +73,7 @@ half4 main(float2 coord) {
 
     float edge = clamp(1.0 - depth / uRim, 0.0, 1.0);
     float lit = clamp(0.5 + 0.5 * dot(n, normalize(float2(-0.6, -0.8))), 0.0, 1.0);
-    col += edge * edge * (0.2 + 0.8 * lit * lit) * 0.95;
+    col += edge * edge * (0.15 + 0.85 * lit * lit) * 0.5;
     float band = clamp(1.0 - depth / (uRim * 7.0), 0.0, 1.0);
     col += band * band * 0.07 * (0.3 + lit);
     col -= edge * (1.0 - lit) * 0.05;

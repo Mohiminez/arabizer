@@ -37,6 +37,15 @@ final class Bubbles {
             if (!border && area * 500L >= size && area * 4L <= size
                     && area * 100L >= 45L * (r - l) * (b - t)) out.add(new int[]{l, t, r, b});
         }
-        return out;
+        // الإطار الأبيض اللي بداخله فقاعة مو فقاعة، حتى ما يندمج حوارين
+        List<int[]> inner = new ArrayList<>();
+        for (int[] o : out) {
+            boolean holds = false;
+            for (int[] i : out) {
+                holds |= i != o && i[0] >= o[0] && i[1] >= o[1] && i[2] <= o[2] && i[3] <= o[3];
+            }
+            if (!holds) inner.add(o);
+        }
+        return inner;
     }
 }

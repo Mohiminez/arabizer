@@ -67,7 +67,17 @@ final class MlKitEngine implements Engine {
                 String language = languageOf(text);
                 try {
                     Translator t = translator(language);
-                    return Text.offline("en".equals(language) ? Text.comicCase(text) : text, "en".equals(language), part -> Tasks.await(t.translate(part)));
+                    return Text.offline("en".equals(language) ? Slang.expand(Text.comicCase(text)) : text,
+                            "en".equals(language), part -> {
+                                // جملة جملة أدق للمترجم الصغير
+                                StringBuilder all = new StringBuilder();
+                                for (String one : part.split("(?<=[.!?…])\\s+")) {
+                                    String known = "en".equals(language) ? Glossary.lookup(one) : null;
+                                    if (all.length() > 0) all.append(' ');
+                                    all.append(known != null ? known : Tasks.await(t.translate(one)));
+                                }
+                                return all.toString();
+                            });
                 } catch (Exception e) {
                     return null;
                 }

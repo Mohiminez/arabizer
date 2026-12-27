@@ -703,7 +703,8 @@ public class OverlayService extends Service {
                 List<String> arabic = new ArrayList<>(Collections.nCopies(part.size(), (String) null));
                 List<String> missing = new ArrayList<>();
                 for (int i = 0; i < part.size(); i++) {
-                    String known = memory.get(part.get(i));
+                    String known = Glossary.user(part.get(i));
+                    if (known == null) known = memory.get(part.get(i));
                     if (known != null) arabic.set(i, known);
                     else missing.add(part.get(i));
                 }
@@ -939,9 +940,7 @@ public class OverlayService extends Service {
                 hideResults();
             });
             label.setOnLongClickListener(v -> {
-                getSystemService(ClipboardManager.class).setPrimaryClip(
-                        ClipData.newPlainText("translation", label.getText()));
-                toast("انتسخ");
+                editBubble(label.getText().toString());
                 return true;
             });
             // المربع الصغير نكبّره حول مركزه حتى يبقى العربي مقروء
@@ -956,6 +955,22 @@ public class OverlayService extends Service {
             results.addView(label, p);
             if (autopage) shownRects.add(new int[]{box.left, box.top, box.right, box.bottom});
         }
+    }
+
+    private void editBubble(String arabic) {
+        String source = null;
+        try {
+            for (Map.Entry<String, String> e : memory.entrySet()) {
+                if (arabic.equals(e.getValue())) source = e.getKey();
+            }
+        } catch (java.util.ConcurrentModificationException ignored) {
+            // الترجمة بعدها شغالة
+        }
+        session++;
+        hideResults();
+        startActivity(new android.content.Intent(this, EditActivity.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("source", source).putExtra("arabic", arabic));
     }
 
     private void hideResults() {

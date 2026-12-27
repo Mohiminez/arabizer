@@ -7,12 +7,15 @@
 
 static llama_model *model = nullptr;
 static llama_context *ctx = nullptr;
+static std::string loaded;
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_app_arabizer_Llama_load(JNIEnv *env, jclass, jstring path) {
-    if (ctx) return JNI_TRUE;
     llama_backend_init();
     const char *p = env->GetStringUTFChars(path, nullptr);
+    if (ctx && loaded == p) { env->ReleaseStringUTFChars(path, p); return JNI_TRUE; }
+    if (ctx) { llama_free(ctx); llama_model_free(model); ctx = nullptr; model = nullptr; }
+    loaded = p;
     model = llama_model_load_from_file(p, llama_model_default_params());
     env->ReleaseStringUTFChars(path, p);
     if (!model) return JNI_FALSE;
