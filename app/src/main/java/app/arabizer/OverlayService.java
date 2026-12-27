@@ -921,7 +921,7 @@ public class OverlayService extends Service {
             label.setGravity(Gravity.CENTER);
             label.setTextDirection(View.TEXT_DIRECTION_RTL);
             label.setAutoSizeTextTypeUniformWithConfiguration(8,
-                    Settings.of(this).getInt("textSize", 18) + 4, 1, TypedValue.COMPLEX_UNIT_SP);
+                    Settings.of(this).getInt("textSize", 18) + (Settings.of(this).getBoolean("manga", false) ? 10 : 4), 1, TypedValue.COMPLEX_UNIT_SP);
             label.setAlpha(Settings.of(this).getInt("opacity", 90) / 100f);
             if (Settings.of(this).getBoolean("manga", false)) {
                 try {
@@ -944,10 +944,15 @@ public class OverlayService extends Service {
                 toast("انتسخ");
                 return true;
             });
+            // المربع الصغير نكبّره حول مركزه حتى يبقى العربي مقروء
+            int w = Math.max(box.width() + 12, Ui.dp(this, 64));
+            int h = Math.max(box.height() + 8, Ui.dp(this, 30));
+            label.setPadding(6, 2, 6, 2);
+            label.setIncludeFontPadding(false);
             FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
-                    box.width() + 12, Math.max(box.height() + 8, 44), Gravity.TOP | Gravity.LEFT);
-            p.leftMargin = box.left - 6;
-            p.topMargin = box.top - 4;
+                    w, h, Gravity.TOP | Gravity.LEFT);
+            p.leftMargin = Math.max(0, box.centerX() - w / 2);
+            p.topMargin = Math.max(0, box.centerY() - h / 2);
             results.addView(label, p);
             if (autopage) shownRects.add(new int[]{box.left, box.top, box.right, box.bottom});
         }

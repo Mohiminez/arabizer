@@ -32,6 +32,7 @@ final class Settings {
         String key = of(c).getString("key", "").trim();
         Engine offline = new MlKitEngine(language(c));
         if (key.isEmpty()) {
+            if (of(c).getBoolean("local", false)) return new LocalEngine(c, offline);
             return of(c).getBoolean("online", true) ? new GoogleEngine(language(c), offline) : offline;
         }
         return new GeminiEngine(key, of(c).getString("model", DEFAULT_MODEL).trim(), offline);

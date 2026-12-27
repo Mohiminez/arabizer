@@ -12,7 +12,9 @@ for i in $(seq 30); do
   ID=$(gh run list --commit "$SHA" --limit 1 --json databaseId -q '.[0].databaseId')
   [ -n "$ID" ] && break; sleep 4
 done
-gh run watch "$ID" --exit-status || { gh run view "$ID" --log-failed | tail -60; exit 1; }
+gh run watch "$ID" --exit-status || { LOG="$HOME/storage/downloads/arabizer-errors.txt"; [ -d "$HOME/storage/downloads" ] || LOG=errors.txt
+  gh run view "$ID" --log-failed | grep -E -A3 "error:|error |FAILED|went wrong|Exception:|CMake Error" | head -120 > "$LOG" || true
+  cat "$LOG"; echo "فشل البناء. دز هذا الملف: $LOG"; exit 1; }
 rm -rf out && gh run download "$ID" -n arabizer-apk -D out
 APK=$(ls out/*arm64*.apk)
 [ -d "$HOME/storage/downloads" ] && cp "$APK" "$HOME/storage/downloads/arabizer.apk" && echo "انتسخ للتنزيلات: arabizer.apk"

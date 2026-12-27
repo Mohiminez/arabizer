@@ -255,8 +255,8 @@ public class TextTest {
 
     @Test
     public void boostScale() {
-        assertEquals(2f, Ocr.boostScale(1080, 1600), 0.001f);
-        assertEquals(1.33f, Ocr.boostScale(1200, 2400), 0.01f);
+        assertEquals(2.25f, Ocr.boostScale(1080, 1600), 0.001f);
+        assertEquals(1.5f, Ocr.boostScale(1200, 2400), 0.01f);
         assertEquals(1f, Ocr.boostScale(4000, 3000), 0.001f);
     }
 
@@ -277,5 +277,11 @@ public class TextTest {
         assertEquals(0, t.get(0)[0]);
         assertEquals(6000, t.get(t.size() - 1)[1]);
         for (int i = 1; i < t.size(); i++) assertTrue(t.get(i)[0] < t.get(i - 1)[1]); // تداخل
+    }
+
+    @org.junit.Test
+    public void comicCaps() {
+        org.junit.Assert.assertEquals("What am I doing? Wonderful!", Text.comicCase("WHAT AM I DOING? WONDER-\nFUL!"));
+        org.junit.Assert.assertEquals("OK", Text.comicCase("OK"));
     }
 }

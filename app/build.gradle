@@ -16,8 +16,10 @@ android {
         targetSdk 35
         versionCode vMajor * 10000 + vMinor * 100 + vPatch
         versionName appVersion
+        externalNativeBuild { cmake { arguments "-DCMAKE_BUILD_TYPE=Release" } }
         buildConfigField "String", "UPDATE_REPO", "\"${updateRepo}\""
     }
+    externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt"; version "3.22.1" } }
     buildFeatures { buildConfig true }
     // ARSCLib من المصدر (ينزّله الـworkflow) حتى تطابق دواله الكود
     sourceSets {

@@ -69,7 +69,7 @@ final class Ocr {
 
     /** معامل التكبير: 2x لكن بدون ما يتعدى 3200 بكسل. */
     static float boostScale(int w, int h) {
-        return Math.max(1f, Math.min(2f, 3200f / Math.max(w, h)));
+        return Math.max(1f, Math.min(2.5f, 3600f / Math.max(w, h)));
     }
 
     /**
@@ -118,7 +118,71 @@ final class Ocr {
                 }
             }
         }
-        return merge(dedupe(all));
+        List<Block> found = dedupe(all);
+        if (boost) {
+            reread(shot, found);
+            found = byBubble(shot, found);
+        }
+        return merge(found);
+    }
+
+    /** السطور اللي بنفس الفقاعة تصير جملة وحدة (الياباني العمودي من اليمين لليسار). */
+    private static List<Block> byBubble(Bitmap shot, List<Block> blocks) {
+        float k = Math.min(1f, 600f / shot.getWidth());
+        int w = Math.round(shot.getWidth() * k), h = Math.round(shot.getHeight() * k);
+        int[] px = new int[w * h];
+        Bitmap.createScaledBitmap(shot, w, h, true).getPixels(px, 0, w, 0, 0, w, h);
+        boolean[] light = new boolean[px.length];
+        for (int i = 0; i < px.length; i++) light[i] = ((px[i] >> 8) & 0xff) > 200;
+        List<Block> rest = new ArrayList<>(blocks), out = new ArrayList<>();
+        for (int[] bubble : Bubbles.find(light, w, h)) {
+            List<Block> in = new ArrayList<>();
+            for (Block b : rest) {
+                int x = Math.round(b.box.centerX() * k), y = Math.round(b.box.centerY() * k);
+                if (x >= bubble[0] && x < bubble[2] && y >= bubble[1] && y < bubble[3]) in.add(b);
+            }
+            if (in.size() < 2) continue;
+            rest.removeAll(in);
+            StringBuilder all = new StringBuilder();
+            for (Block b : in) all.append(b.text);
+            boolean ja = "ja".equals(Detect.language(all.toString()));
+            boolean vertical = ja && in.get(0).box.height() > in.get(0).box.width();
+            in.sort((a, b) -> vertical ? b.box.left - a.box.left : a.box.top - b.box.top);
+            Rect u = new Rect(in.get(0).box);
+            StringBuilder text = new StringBuilder();
+            for (Block b : in) {
+                u.union(b.box);
+                if (text.length() > 0 && !ja) text.append(' ');
+                text.append(b.text);
+            }
+            out.add(new Block(text.toString(), u));
+        }
+        out.addAll(rest);
+        return out;
+    }
+
+    /** الخط الصغير جداً: نقص كل مربع لحاله ونكبّره 3x ونقراه من جديد (أقصى 12 مربع). */
+    private void reread(Bitmap shot, List<Block> blocks) {
+        int done = 0;
+        for (int i = 0; i < blocks.size() && done < 12; i++) {
+            Block b = blocks.get(i);
+            if (b.box.height() >= 32 || b.box.width() > 700) continue;
+            Rect r = new Rect(b.box);
+            r.inset(-10, -8);
+            if (!r.intersect(0, 0, shot.getWidth(), shot.getHeight())) continue;
+            done++;
+            try {
+                // ML Kit يرفض الصور الأصغر من 32 بكسل، والتكبير يضمن أكبر
+                Bitmap big = Bitmap.createScaledBitmap(Bitmap.createBitmap(shot, r.left, r.top,
+                        r.width(), r.height()), r.width() * 3, r.height() * 3, true);
+                StringBuilder text = new StringBuilder();
+                for (Block n : dedupe(pass(Ink.sharpen(big), 3f))) text.append(n.text).append(' ');
+                String t = text.toString().trim();
+                if (t.length() >= b.text.length()) blocks.set(i, new Block(t, b.box));
+            } catch (OutOfMemoryError | Exception ignored) {
+                // نبقى على القراءة الأولى
+            }
+        }
     }
 
     private List<Block> pass(Bitmap shot, float k) throws Exception {

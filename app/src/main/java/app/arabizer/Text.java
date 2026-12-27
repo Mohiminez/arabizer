@@ -105,6 +105,23 @@ final class Text {
      * ترجمة الجهاز: القاموس أولاً، ثم الجملة كاملة حتى يبقى السياق،
      * وإذا ضاعت الرموز نترجم القطع بينها.
      */
+    /** خط المانغا الكبير (ALL CAPS) يخرّب الترجمة الأوفلاين: نرجعه لحالة الجملة ونوصل الكلمات المقسومة. */
+    static String comicCase(String text) {
+        String s = text.replaceAll("(?<=\\p{L})-\n(?=\\p{L})", "");
+        if (!s.trim().contains(" ") || s.chars().anyMatch(Character::isLowerCase)
+                || s.indexOf('%') >= 0 || s.indexOf('{') >= 0 || s.indexOf('<') >= 0) return s;
+        char[] c = s.toLowerCase(java.util.Locale.ROOT).toCharArray();
+        boolean start = true;
+        for (int i = 0; i < c.length; i++) {
+            boolean loneI = c[i] == 'i' && (i == 0 || !Character.isLetter(c[i - 1]))
+                    && (i + 1 == c.length || !Character.isLetter(c[i + 1]));
+            if (Character.isLetter(c[i]) && (start || loneI)) c[i] = Character.toUpperCase(c[i]);
+            if (Character.isLetter(c[i])) start = false;
+            if (".!?".indexOf(c[i]) >= 0) start = true;
+        }
+        return new String(c);
+    }
+
     static String offline(String text, boolean english, Plain engine) throws Exception {
         Plain smart = english ? part -> {
             String known = Glossary.lookup(part);

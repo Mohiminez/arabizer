@@ -121,17 +121,16 @@ public class MainActivity extends Activity {
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        int hp = Ui.dp(this, 14);
+        int hp = Ui.dp(this, 10);
         header.setPadding(hp, hp, hp, hp);
         header.setBackground(Ui.glassGradient(this, 26));
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_fg);
-        header.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 72), Ui.dp(this, 72)));
+        header.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
         LinearLayout names = Ui.column(this);
         names.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
         TextView appName = Ui.title(names, "معرّب");
-        appName.setTextSize(26);
-        TextView tagline = Ui.text(names, "عرّب أي تطبيق أو لعبة، تلقائياً", 14, 0xFFEAF0FF);
+        appName.setTextSize(22);
         engine = new TextView(this);
         engine.setTextColor(Color.WHITE);
         engine.setTextSize(12);
@@ -139,7 +138,7 @@ public class MainActivity extends Activity {
         engine.setPadding(Ui.dp(this, 12), Ui.dp(this, 5), Ui.dp(this, 12), Ui.dp(this, 5));
         engine.setBackground(Ui.round(this, 0x40000000, 14));
         LinearLayout.LayoutParams chip = new LinearLayout.LayoutParams(-2, -2);
-        chip.topMargin = Ui.dp(this, 8);
+        chip.topMargin = Ui.dp(this, 2);
         chip.gravity = Gravity.START;
         names.addView(engine, chip);
         header.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -172,10 +171,9 @@ public class MainActivity extends Activity {
         LinearLayout tabs = new LinearLayout(this);
         tabs.setBackground(Ui.glass(this, 20));
         tabs.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
-        Ui.add(root, tabs, 12);
         FrameLayout pages = new FrameLayout(this);
         root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
-        String[] titles = {"📦 تعريب ملف", "🎮 فوق الشاشة", "⚙️ الإعدادات"};
+        String[] titles = {"تعريب ملف", "فوق الشاشة", "الإعدادات"};
         LinearLayout[] columns = new LinearLayout[3];
         ScrollView[] scrolls = new ScrollView[3];
         TextView[] chips = new TextView[3];
@@ -189,8 +187,10 @@ public class MainActivity extends Activity {
             chips[i] = new TextView(this);
             chips[i].setText(titles[i]);
             chips[i].setTextColor(Color.WHITE);
+            chips[i].setCompoundDrawablesWithIntrinsicBounds(0,
+                    new int[]{R.drawable.tab_file, R.drawable.tab_screen, R.drawable.tab_settings}[i], 0, 0);
             chips[i].setGravity(Gravity.CENTER);
-            chips[i].setPadding(0, pad * 3 / 4, 0, pad * 3 / 4);
+            chips[i].setPadding(0, pad / 2, 0, pad / 2);
             Ui.feel(chips[i]);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
             tabs.addView(chips[i], p);
@@ -209,6 +209,9 @@ public class MainActivity extends Activity {
         FrameLayout shell = new FrameLayout(this);
         shell.addView(background, new FrameLayout.LayoutParams(-1, -1));
         shell.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        // شريط التنقل بالأسفل، قريب من الإبهام
+        Ui.add(root, tabs, 8);
+        ((LinearLayout.LayoutParams) tabs.getLayoutParams()).bottomMargin = Ui.dp(this, 8);
         setContentView(shell);
         Ui.applyFont(shell);
         if (Build.VERSION.SDK_INT >= 33
@@ -484,6 +487,13 @@ public class MainActivity extends Activity {
         Ui.title(onlineCard, "🌐 محرك الترجمة");
         toggle(onlineCard, "ترجمة Google أونلاين مجانية (أدق من ترجمة الجهاز؛ النصوص تُرسل لـGoogle)",
                 "online", true);
+        toggle(onlineCard, "نموذج ذكاء اصطناعي داخل التطبيق (أوفلاين)", "local", false);
+        TextView state = Ui.text(onlineCard, Llama.file(this).exists() ? "النموذج جاهز ✓" : "الحجم 806MB، ينزل مرة وحدة", 13, Ui.GOOD);
+        Ui.button(onlineCard, "نزّل النموذج", false,
+                () -> {
+                    getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    Llama.download(getApplicationContext(), t -> runOnUiThread(() -> state.setText(t)));
+                });
         Ui.text(onlineCard, "إذا ما أكو نت أو فشل نص، يكمل تلقائياً بترجمة الجهاز. مفتاح Gemini (إن وجد) له الأولوية.",
                 13, Ui.MUTED);
 

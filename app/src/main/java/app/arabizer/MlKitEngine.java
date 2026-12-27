@@ -67,7 +67,7 @@ final class MlKitEngine implements Engine {
                 String language = languageOf(text);
                 try {
                     Translator t = translator(language);
-                    return Text.offline(text, "en".equals(language), part -> Tasks.await(t.translate(part)));
+                    return Text.offline("en".equals(language) ? Text.comicCase(text) : text, "en".equals(language), part -> Tasks.await(t.translate(part)));
                 } catch (Exception e) {
                     return null;
                 }
