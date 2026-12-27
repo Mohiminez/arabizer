@@ -72,16 +72,50 @@ final class Ocr {
         return Math.max(1f, Math.min(2f, 3200f / Math.max(w, h)));
     }
 
+    /**
+     * شرائح للصور الطويلة (ويبتون/صفحات طويلة): ML Kit يصغّر الصورة الكبيرة قبل القراءة فيضيع الخط الصغير.
+     * كل شريحة بطول ~1.4 من العرض مع تداخل 12%. يرجع {top,bottom}.
+     */
+    static List<int[]> tiles(int w, int h) {
+        List<int[]> out = new ArrayList<>();
+        int tile = Math.max(1, Math.round(w * 1.4f));
+        if (h <= tile * 1.25f) {
+            out.add(new int[]{0, h});
+            return out;
+        }
+        int step = Math.round(tile * 0.88f);
+        for (int top = 0; top < h; top += step) {
+            int bottom = Math.min(h, top + tile);
+            out.add(new int[]{top, bottom});
+            if (bottom >= h) break;
+        }
+        return out;
+    }
+
     List<Block> read(Bitmap shot) throws Exception {
-        List<Block> all = new ArrayList<>(pass(shot, 1f));
-        float k = boostScale(shot.getWidth(), shot.getHeight());
-        if (boost && k > 1.2f) {
-            try {
-                Bitmap big = Bitmap.createScaledBitmap(shot, Math.round(shot.getWidth() * k),
-                        Math.round(shot.getHeight() * k), true);
-                all.addAll(pass(big, k));
-                big.recycle();
-            } catch (OutOfMemoryError | Exception ignored) { // نكتفي بالقراءة العادية
+        List<Block> all = new ArrayList<>();
+        for (int[] t : tiles(shot.getWidth(), shot.getHeight())) {
+            Bitmap part = t[1] - t[0] == shot.getHeight() ? shot
+                    : Bitmap.createBitmap(shot, 0, t[0], shot.getWidth(), t[1] - t[0]);
+            for (Block b : pass(part, 1f)) {
+                all.add(new Block(b.text, new Rect(b.box.left, b.box.top + t[0], b.box.right, b.box.bottom + t[0])));
+            }
+            if (boost) {
+                float k = boostScale(part.getWidth(), part.getHeight());
+                if (k > 1.2f) {
+                    try {
+                        Bitmap big = Bitmap.createScaledBitmap(part, Math.round(part.getWidth() * k),
+                                Math.round(part.getHeight() * k), true);
+                        Bitmap clean = Ink.sharpen(big);
+                        big.recycle();
+                        for (Block b : pass(clean, k)) {
+                            all.add(new Block(b.text, new Rect(b.box.left, b.box.top + t[0],
+                                    b.box.right, b.box.bottom + t[0])));
+                        }
+                        clean.recycle();
+                    } catch (OutOfMemoryError | Exception ignored) { // نكتفي بالقراءة العادية
+                    }
+                }
             }
         }
         return merge(dedupe(all));

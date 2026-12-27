@@ -343,6 +343,7 @@ public class MainActivity extends Activity {
         Ui.text(how, "👆 ضغطة على زر ع: تترجم كل الشاشة\n✋ ضغطة مطولة: ارسم مربع على الحوار ويتترجم تلقائياً\n"
                 + "⏹ الإيقاف من هنا أو من الإشعار", 15, Color.WHITE);
         toggle(how, "📖 وضع مانغا/كوميك: يكتشف الفقاعات ويدمج النص العمودي ويملأ الفقاعة", "manga", false);
+        toggle(how, "👁️ رؤية Gemini للصفحة كاملة (الأقوى للمانغا): يقرأ العمودي والصغير بطلب وحد، يحتاج مفتاح", "pagevision", true);
         toggle(how, "📚 قراءة تلقائية للمانغا: اضغط الزر مرة، وقلّب الصفحات وهو يترجم كل صفحة لحاله", "autopage", false);
         toggle(how, "🎧 ترجمة صوتية حية: زر سماعة يترجم صوت اللعبة/الفيديو (يحتاج Gemini)", "audio", false, () -> {
             if (Settings.of(this).getBoolean("audio", false)

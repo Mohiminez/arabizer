@@ -607,8 +607,60 @@ public class OverlayService extends Service {
         }
     }
 
+    private String pageContext = "";
+
+    /** صفحة مانغا كاملة عبر رؤية Gemini. true إذا نجحت وعرضت النتيجة. */
+    private boolean visionPage(Bitmap shot, int current) {
+        try {
+            GeminiEngine gemini = (GeminiEngine) engine;
+            float k = Math.min(1f, 1600f / Math.max(shot.getWidth(), shot.getHeight()));
+            Bitmap small = k < 1f ? Bitmap.createScaledBitmap(shot, Math.round(shot.getWidth() * k),
+                    Math.round(shot.getHeight() * k), true) : shot;
+            java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
+            small.compress(Bitmap.CompressFormat.JPEG, 88, jpeg);
+            List<int[]> raw = new ArrayList<>();
+            long t0 = System.currentTimeMillis();
+            List<String> ar = gemini.mangaPage(jpeg.toByteArray(), pageContext, raw);
+            if (ar == null || ar.isEmpty()) return false;
+            List<Rect> boxes = new ArrayList<>();
+            List<String> texts = new ArrayList<>();
+            List<Integer> colors = new ArrayList<>();
+            for (int i = 0; i < ar.size(); i++) {
+                int[] b = raw.get(i);
+                int[] px = Manga.denormalize(b[0], b[1], b[2], b[3], shot.getWidth(), shot.getHeight());
+                if (px == null) continue;
+                Rect r = new Rect(px[0], px[1], px[2], px[3]);
+                int bg = sampleBackground(shot, r);
+                if (Cover.textOn(bg) == 0xFF111111) { // فقاعة فاتحة: نغطي كلها
+                    int[] e = Bubble.expand((x, y) -> shot.getPixel(x, y), shot.getWidth(), shot.getHeight(),
+                            px, bg, 160);
+                    r = new Rect(e[0], e[1], e[2], e[3]);
+                }
+                boxes.add(r);
+                texts.add(ar.get(i));
+                colors.add(bg);
+            }
+            if (boxes.isEmpty()) return false;
+            StringBuilder ctx = new StringBuilder();
+            for (String t : texts) ctx.append(t).append(" | ");
+            pageContext = ctx.length() > 700 ? ctx.substring(0, 700) : ctx.toString();
+            Settings.of(this).edit().putString("diag", "آخر قراءة (رؤية Gemini): " + shot.getWidth() + "×"
+                    + shot.getHeight() + " | " + boxes.size() + " فقاعة بـ" + (System.currentTimeMillis() - t0)
+                    + "ms").apply();
+            main.post(() -> {
+                if (current == session) show(boxes, texts, colors);
+                finishCapture();
+            });
+            return true;
+        } catch (Exception e) {
+            return false; // نرجع للقراءة العادية
+        }
+    }
+
     private void translate(Bitmap shot) {
         try {
+            if (engine instanceof GeminiEngine && Settings.of(this).getBoolean("manga", false)
+                    && Settings.of(this).getBoolean("pagevision", true) && visionPage(shot, session)) return;
             List<Rect> boxes = new ArrayList<>();
             List<String> texts = new ArrayList<>();
             List<Integer> colors = new ArrayList<>();

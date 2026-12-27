@@ -259,4 +259,23 @@ public class TextTest {
         assertEquals(1.33f, Ocr.boostScale(1200, 2400), 0.01f);
         assertEquals(1f, Ocr.boostScale(4000, 3000), 0.001f);
     }
+
+    @Test
+    public void denormalizeBoxes() {
+        int[] r = Manga.denormalize(100, 200, 300, 400, 1000, 2000);
+        assertArrayEquals(new int[]{200, 200, 400, 600}, r);
+        assertArrayEquals(new int[]{200, 200, 400, 600}, Manga.denormalize(300, 400, 100, 200, 1000, 2000));
+        assertNull(Manga.denormalize(10, 10, 12, 12, 1000, 1000));
+        assertArrayEquals(new int[]{0, 0, 1000, 1000}, Manga.denormalize(-50, -5, 1200, 2000, 1000, 1000));
+    }
+
+    @Test
+    public void ocrTiles() {
+        assertEquals(1, Ocr.tiles(1080, 1600).size());
+        java.util.List<int[]> t = Ocr.tiles(1000, 6000);
+        assertTrue(t.size() >= 4);
+        assertEquals(0, t.get(0)[0]);
+        assertEquals(6000, t.get(t.size() - 1)[1]);
+        for (int i = 1; i < t.size(); i++) assertTrue(t.get(i)[0] < t.get(i - 1)[1]); // تداخل
+    }
 }

@@ -84,4 +84,16 @@ final class Manga {
         }
         return counted > 0 && diff > counted * fraction;
     }
+
+    /** مربع Gemini (ymin,xmin,ymax,xmax بمقياس 0-1000) إلى بكسلات {left,top,right,bottom}، أو null إذا غير صالح. */
+    static int[] denormalize(int ymin, int xmin, int ymax, int xmax, int w, int h) {
+        int y0 = Math.min(ymin, ymax), y1 = Math.max(ymin, ymax);
+        int x0 = Math.min(xmin, xmax), x1 = Math.max(xmin, xmax);
+        x0 = Math.max(0, x0);
+        y0 = Math.max(0, y0);
+        x1 = Math.min(1000, x1);
+        y1 = Math.min(1000, y1);
+        if (x1 - x0 < 8 || y1 - y0 < 8) return null;
+        return new int[]{x0 * w / 1000, y0 * h / 1000, x1 * w / 1000, y1 * h / 1000};
+    }
 }
