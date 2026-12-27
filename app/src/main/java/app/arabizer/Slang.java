@@ -17,11 +17,20 @@ final class Slang {
         {"coulda", "could have"}, {"woulda", "would have"}, {"til", "until"}, {"em", "them"},
     };
 
+    // تنبني مرة وحدة بدل كل نص
+    private static final Pattern[] PATTERNS = new Pattern[RULES.length];
+    static {
+        for (int i = 0; i < RULES.length; i++) {
+            PATTERNS[i] = Pattern.compile("(?<![\\p{L}'])" + Pattern.quote(RULES[i][0]) + "(?![\\p{L}'])",
+                    Pattern.CASE_INSENSITIVE);
+        }
+    }
+
     static String expand(String text) {
         String s = text.replace('’', '\'');
-        for (String[] rule : RULES) {
-            Matcher m = Pattern.compile("(?<![\\p{L}'])" + Pattern.quote(rule[0]) + "(?![\\p{L}'])",
-                    Pattern.CASE_INSENSITIVE).matcher(s);
+        for (int i = 0; i < RULES.length; i++) {
+            String[] rule = RULES[i];
+            Matcher m = PATTERNS[i].matcher(s);
             StringBuffer out = new StringBuffer();
             while (m.find()) {
                 String to = rule[1];

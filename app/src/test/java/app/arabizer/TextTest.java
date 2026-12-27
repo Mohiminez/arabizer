@@ -255,8 +255,8 @@ public class TextTest {
 
     @Test
     public void boostScale() {
-        assertEquals(2.25f, Ocr.boostScale(1080, 1600), 0.001f);
-        assertEquals(1.5f, Ocr.boostScale(1200, 2400), 0.01f);
+        assertEquals(2f, Ocr.boostScale(1080, 1600), 0.001f);
+        assertEquals(1.33f, Ocr.boostScale(1200, 2400), 0.01f);
         assertEquals(1f, Ocr.boostScale(4000, 3000), 0.001f);
     }
 

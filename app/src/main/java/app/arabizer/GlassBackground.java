@@ -1,5 +1,6 @@
 package app.arabizer;
 
+import android.graphics.LinearGradient;
 import android.animation.ValueAnimator;
 import android.app.ActivityManager;
 import android.content.Context;
@@ -57,18 +58,22 @@ final class GlassBackground extends View {
         if (scene != null) scene.recycle();
         scene = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
         sceneCanvas = new Canvas(scene);
-        int[] colors = {Ui.ACCENT, Ui.ACCENT2, Ui.ACCENT, Ui.ACCENT2};
+        int[] colors = {Ui.ACCENT, Ui.ACCENT2, 0xFF22D3EE, 0xFFE879F9};
         for (int i = 0; i < 4; i++) {
             radius[i] = Math.min(sw, sh) * SIZE[i] / 2f;
             int rgb = colors[i] & 0x00FFFFFF;
             paints[i] = new Paint(Paint.ANTI_ALIAS_FLAG);
             paints[i].setShader(new RadialGradient(0, 0, radius[i],
-                    new int[]{rgb | 0x55000000, rgb | 0x22000000, rgb},
+                    new int[]{rgb | 0xA0000000, rgb | 0x50000000, rgb},
                     new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
         }
         renderScene();
         Ui.invalidateGlass();
     }
+
+    private static final float[][] ORBS = {
+            {0.90f, 0.20f, 0.17f}, {0.06f, 0.46f, 0.21f}, {0.82f, 0.68f, 0.14f}, {0.20f, 0.90f, 0.16f}};
+    private final Paint orb = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private void renderScene() {
         if (sceneCanvas == null) return;
@@ -82,6 +87,15 @@ final class GlassBackground extends View {
             sceneCanvas.translate(cx, cy);
             sceneCanvas.drawCircle(0, 0, radius[i], paints[i]);
             sceneCanvas.restore();
+        }
+        // كرات بحواف واضحة حتى يبين انكسار الزجاج
+        for (int i = 0; i < ORBS.length; i++) {
+            float[] o = ORBS[i];
+            float x = sw * o[0], y = sh * (o[1] + 0.025f * (float) Math.sin(t * 2 + i));
+            float r = sw * o[2];
+            orb.setShader(new LinearGradient(x - r, y - r, x + r, y + r,
+                    i % 2 == 0 ? Ui.ACCENT : 0xFF22D3EE, i % 2 == 0 ? 0xFFE879F9 : Ui.ACCENT2, Shader.TileMode.CLAMP));
+            sceneCanvas.drawCircle(x, y, r, orb);
         }
     }
 

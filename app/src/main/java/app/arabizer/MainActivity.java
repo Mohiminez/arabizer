@@ -1,5 +1,6 @@
 package app.arabizer;
 
+import android.view.ViewGroup;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
@@ -172,7 +173,7 @@ public class MainActivity extends Activity {
         tabs.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         FrameLayout pages = new FrameLayout(this);
         root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
-        String[] titles = {"تعريب ملف", "فوق الشاشة", "الإعدادات"};
+        String[] titles = {"الرئيسية", "قاموسي", "الإعدادات"};
         LinearLayout[] columns = new LinearLayout[3];
         ScrollView[] scrolls = new ScrollView[3];
         TextView[] chips = new TextView[3];
@@ -214,7 +215,19 @@ public class MainActivity extends Activity {
         // شريط التنقل بالأسفل، قريب من الإبهام
         Ui.add(root, tabs, 8);
         ((LinearLayout.LayoutParams) tabs.getLayoutParams()).bottomMargin = Ui.dp(this, 8);
+        Home.arrange((ViewGroup) scrolls[0].getChildAt(0), (ViewGroup) scrolls[1].getChildAt(0),
+                (ViewGroup) scrolls[2].getChildAt(0));
         setContentView(shell);
+        if (!Settings.of(this).getBoolean("welcomed", false)) {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("أهلاً بمعرّب")
+                    .setMessage("ترجم الشاشة: يطلع زر عائم، اضغطه فوق أي لعبة أو مانغا.\n"
+                            + "عرّب تطبيق: يبني نسخة معرّبة، وقد يحتاج مسح الأصلي.\n\n"
+                            + "إذا شغّلت Google أو Gemini تنرسل النصوص إلهم.")
+                    .setPositiveButton("تمام", (d, w) ->
+                            Settings.of(this).edit().putBoolean("welcomed", true).apply())
+                    .show();
+        }
         Ui.applyFont(shell);
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
@@ -559,13 +572,17 @@ public class MainActivity extends Activity {
 
         LinearLayout space = Ui.card(this, page);
         Ui.title(space, "المساحة");
-        Ui.button(space, "امسح ذاكرة الترجمة والملفات", false, this::clearMemory);
+        Ui.button(space, "امسح ذاكرة الترجمة والملفات", false, () -> {
+            new java.io.File(getFilesDir(), "overlay-memory.json").delete();
+            clearMemory();
+        });
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         engine.setText(!Settings.of(this).getString("key", "").isEmpty() ? "✨ Gemini متصل"
+                : Settings.of(this).getBoolean("local", false) ? "نموذج محلي"
                 : Settings.of(this).getBoolean("online", true) ? "Google أونلاين" : "ترجمة الجهاز");
         background.setRunning(Ui.motion);
         crashBanner.setVisibility(CrashLog.last(this) == null ? View.GONE : View.VISIBLE);

@@ -388,10 +388,15 @@ public class OverlayService extends Service {
     private final Map<String, String> memory = new LinkedHashMap<String, String>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
-            return size() > 200;
+            return size() > 2000;
         }
     };
     private int session;
+    private boolean memoryLoaded;
+
+    private java.io.File overlayCache() {
+        return new java.io.File(getFilesDir(), "overlay-memory.json");
+    }
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -516,9 +521,16 @@ public class OverlayService extends Service {
         bubble.setText("ع");
         bubble.setTextSize(24);
         bubble.setTextColor(Color.WHITE);
-        bubble.setBackground(Ui.glassGradient(this, 28));
+        android.graphics.drawable.GradientDrawable round = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{0xF26D5DF6, 0xF21E1B4B});
+        round.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        round.setStroke(Ui.dp(this, 2), 0xCCFFFFFF);
+        bubble.setBackground(round);
+        bubble.setTypeface(getResources().getFont(R.font.lalezar));
+        bubble.setIncludeFontPadding(false);
         bubble.setElevation(Ui.dp(this, 8));
         bubble.setGravity(Gravity.CENTER);
+        Fx.attach(bubble);
         WindowManager.LayoutParams p = params(side, side);
         p.y = size.y / 3;
         int slop = ViewConfiguration.get(this).getScaledTouchSlop();
@@ -694,7 +706,11 @@ public class OverlayService extends Service {
                 });
                 return;
             }
-            int step = engine instanceof GeminiEngine ? texts.size() : 4;
+            if (!memoryLoaded) { // ترجمات الجلسات السابقة تطلع فوراً
+                memoryLoaded = true;
+                memory.putAll(JobService.load(overlayCache()));
+            }
+            int step = engine instanceof GeminiEngine ? texts.size() : 8; // 8 = عدد خيوط Google
             int current = session;
             for (int from = 0; from < texts.size(); from += step) {
                 int to = Math.min(from + step, texts.size());
@@ -948,6 +964,19 @@ public class OverlayService extends Service {
             int h = Math.max(box.height() + 8, Ui.dp(this, 30));
             label.setPadding(6, 2, 6, 2);
             label.setIncludeFontPadding(false);
+            if (Settings.of(this).getBoolean("manga", false)) {
+                // شكل فقاعة مدور ومعتم يغطي النص الأصلي نظيف
+                android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+                shape.setColor(tint | 0xFF000000);
+                shape.setCornerRadius(Math.min(w, h) * 0.4f);
+                label.setBackground(shape);
+                label.setAlpha(1f);
+                label.setPadding(w / 14, h / 16, w / 14, h / 16);
+                label.setLineSpacing(0, 0.92f);
+            } else {
+                label.setBackground(Ui.round(this, tint, 10));
+                label.setElevation(Ui.dp(this, 3));
+            }
             FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
                     w, h, Gravity.TOP | Gravity.LEFT);
             p.leftMargin = Math.max(0, box.centerX() - w / 2);
@@ -987,6 +1016,13 @@ public class OverlayService extends Service {
     @Override
     public void onDestroy() {
         destroyed = true;
+        if (memoryLoaded) {
+            try {
+                JobService.save(overlayCache(), new LinkedHashMap<>(memory));
+            } catch (Exception ignored) {
+                // الذاكرة إضافة، ضياعها ما يضر
+            }
+        }
         main.removeCallbacksAndMessages(null);
         hideResults();
         stopAuto();

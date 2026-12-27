@@ -1,12 +1,7 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="1.22" android:scaleY="1.22" android:pivotX="54" android:pivotY="54">
-        <path android:fillColor="#33000000"
-            android:pathData="M34,33h40a8,8 0,0 1,8 8v26a8,8 0,0 1,-8 8H52L38,85V75h-4a8,8 0,0 1,-8 -8V41a8,8 0,0 1,8 -8z"/>
-        <path android:fillColor="#FFFFFF"
-            android:pathData="M34,30h40a8,8 0,0 1,8 8v26a8,8 0,0 1,-8 8H52L38,82V72h-4a8,8 0,0 1,-8 -8V38a8,8 0,0 1,8 -8z"/>
-        <path android:strokeColor="#4F46E5" android:strokeWidth="5.5" android:strokeLineCap="round"
-            android:fillColor="#00000000"
-            android:pathData="M62,42c-6,-4 -14,-1 -14,4c0,4 6,5 12,4c-10,1 -16,5 -16,10c0,6 10,8 20,4"/>
-    </group>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:scaleX="0.82" android:scaleY="0.82" android:pivotX="54" android:pivotY="54">
+  <path android:fillColor="#FF5EEAD4" android:pathData="M30,27h26a9,9 0 0 1 9,9v16a9,9 0 0 1 -9,9H40l-11,9v-9.5a9,9 0 0 1 -8,-8.5V36a9,9 0 0 1 9,-9z"/>
+  <path android:fillColor="#FFFFFFFF" android:pathData="M45,35h27a11,11 0 0 1 11,11v21a11,11 0 0 1 -11,11h-1v9l-11,-9H45a11,11 0 0 1 -11,-11V46a11,11 0 0 1 11,-11z"/>
+  <path android:fillColor="#FF3730A3" android:pathData="M66.05 70.27Q63.54 71 61.17 71Q58.87 71 56.87 70.46Q54.86 69.92 53.36 68.91Q51.73 67.79 50.84 66.16Q49.95 64.52 49.95 62.43Q49.95 59.89 51.12 57.79Q52.28 55.7 54.37 54.14Q55 53.68 55.07 53.65Q53.19 50.93 53.19 48.42Q53.19 45.77 55.07 43.79Q56.08 42.71 57.53 41.99Q58.97 41.28 60.72 41.07Q61.48 41 61.87 41Q63.02 41 64.17 41.24Q64.34 42.11 64.34 44.62Q64.34 45.74 64.27 46.3Q61.66 46.3 60.23 46.57Q57.79 47.03 57.79 48.14Q57.79 48.98 58.94 50.06Q59.43 50.55 60.51 51.24Q63.05 50.58 65.52 50.37L65.66 50.51Q65.66 51.87 65.51 53.89Q65.35 55.91 65.14 56.61Q63.64 56.71 61.85 57.03Q60.05 57.34 58.69 57.9Q57.02 58.56 56.01 59.5Q55 60.44 55 61.66Q55 63.23 56.74 64.03Q58.49 64.83 61.69 64.83Q63.19 64.83 65.35 64.55Q65.56 65.29 65.82 67.29Q66.08 69.29 66.05 70.27Z"/>
+</group>
 </vector>

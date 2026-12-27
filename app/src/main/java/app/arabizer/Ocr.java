@@ -61,6 +61,8 @@ final class Ocr {
     }
 
     private boolean boost;
+    private final java.util.Set<Integer> useful = new java.util.HashSet<>();
+    private int reads;
 
     /** يقرأ الصورة مرة ثانية مكبّرة حتى تنقرأ الخطوط الصغيرة (مانغا). */
     void setBoost(boolean on) {
@@ -69,7 +71,7 @@ final class Ocr {
 
     /** معامل التكبير: 2x لكن بدون ما يتعدى 3200 بكسل. */
     static float boostScale(int w, int h) {
-        return Math.max(1f, Math.min(2.5f, 3600f / Math.max(w, h)));
+        return Math.max(1f, Math.min(2f, 3200f / Math.max(w, h)));
     }
 
     /**
@@ -93,6 +95,21 @@ final class Ocr {
     }
 
     List<Block> read(Bitmap shot) throws Exception {
+        // كل خامس مرة (أو إذا ما طلع شي) نرجع نجرب كل اللغات
+        if (reads++ % 5 == 0) useful.clear();
+        List<Block> found = readOnce(shot);
+        if (found.isEmpty() && !useful.isEmpty()) {
+            useful.clear();
+            found = readOnce(shot);
+        }
+        return found;
+    }
+
+    private java.util.Set<Integer> active = new java.util.HashSet<>();
+
+    private List<Block> readOnce(Bitmap shot) throws Exception {
+        java.util.Set<Integer> only = new java.util.HashSet<>(useful);
+        active = only;
         List<Block> all = new ArrayList<>();
         for (int[] t : tiles(shot.getWidth(), shot.getHeight())) {
             Bitmap part = t[1] - t[0] == shot.getHeight() ? shot
@@ -135,7 +152,11 @@ final class Ocr {
         boolean[] light = new boolean[px.length];
         for (int i = 0; i < px.length; i++) light[i] = ((px[i] >> 8) & 0xff) > 200;
         List<Block> rest = new ArrayList<>(blocks), out = new ArrayList<>();
-        for (int[] bubble : Bubbles.find(light, w, h)) {
+        List<int[]> bubbles = new ArrayList<>(Bubbles.find(light, w, h));
+        boolean[] dark = new boolean[px.length];
+        for (int i = 0; i < px.length; i++) dark[i] = ((px[i] >> 8) & 0xff) < 45;
+        bubbles.addAll(Bubbles.find(dark, w, h)); // فقاعات سوداء بخط أبيض
+        for (int[] bubble : bubbles) {
             List<Block> in = new ArrayList<>();
             for (Block b : rest) {
                 int x = Math.round(b.box.centerX() * k), y = Math.round(b.box.centerY() * k);
@@ -145,7 +166,8 @@ final class Ocr {
             rest.removeAll(in);
             StringBuilder all = new StringBuilder();
             for (Block b : in) all.append(b.text);
-            boolean ja = "ja".equals(Detect.language(all.toString()));
+            String lang = Detect.language(all.toString());
+            boolean ja = "ja".equals(lang) || "zh".equals(lang); // بدون فراغات بين السطور
             boolean vertical = ja && in.get(0).box.height() > in.get(0).box.width();
             in.sort((a, b) -> vertical ? b.box.left - a.box.left : a.box.top - b.box.top);
             Rect u = new Rect(in.get(0).box);
@@ -161,12 +183,12 @@ final class Ocr {
         return out;
     }
 
-    /** الخط الصغير جداً: نقص كل مربع لحاله ونكبّره 3x ونقراه من جديد (أقصى 12 مربع). */
+    /** الخط الصغير جداً: نقص كل مربع لحاله ونكبّره 3x ونقراه من جديد (أقصى 3 مربعات، للسرعة). */
     private void reread(Bitmap shot, List<Block> blocks) {
         int done = 0;
-        for (int i = 0; i < blocks.size() && done < 12; i++) {
+        for (int i = 0; i < blocks.size() && done < 3; i++) {
             Block b = blocks.get(i);
-            if (b.box.height() >= 32 || b.box.width() > 700) continue;
+            if (b.box.height() >= 22 || b.box.width() > 700) continue;
             Rect r = new Rect(b.box);
             r.inset(-10, -8);
             if (!r.intersect(0, 0, shot.getWidth(), shot.getHeight())) continue;
@@ -188,7 +210,12 @@ final class Ocr {
     private List<Block> pass(Bitmap shot, float k) throws Exception {
         InputImage image = InputImage.fromBitmap(shot, 0);
         List<Task<com.google.mlkit.vision.text.Text>> tasks = new ArrayList<>();
-        for (TextRecognizer r : readers) tasks.add(r.process(image)); // كلها تشتغل بالتوازي
+        List<Integer> ran = new ArrayList<>();
+        for (int n = 0; n < readers.size(); n++) { // تشتغل بالتوازي
+            if (!active.isEmpty() && !active.contains(n)) continue;
+            ran.add(n);
+            tasks.add(readers.get(n).process(image));
+        }
         List<Block> all = new ArrayList<>();
         Exception last = null;
         boolean any = false;
@@ -201,7 +228,7 @@ final class Ocr {
                 continue;
             }
             any = true;
-            String accept = accepts.get(i);
+            String accept = accepts.get(ran.get(i));
             for (TextBlock b : result.getTextBlocks()) {
                 String text = b.getText().replace('\n', ' ');
                 if (b.getBoundingBox() == null || text.trim().isEmpty()) continue;
@@ -210,6 +237,7 @@ final class Ocr {
                 if (k != 1f) r = new Rect(Math.round(r.left / k), Math.round(r.top / k),
                         Math.round(r.right / k), Math.round(r.bottom / k));
                 all.add(new Block(text, r));
+                useful.add(ran.get(i));
             }
         }
         if (!any && last != null) throw last;

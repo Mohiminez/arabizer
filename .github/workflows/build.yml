@@ -15,6 +15,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
       - uses: actions/cache@v4
+        id: kc
         with: { path: ~/.android/debug.keystore, key: debug-keystore }
       - name: Fetch ARSCLib source (pinned commit)
         run: |
@@ -23,6 +24,23 @@ jobs:
           git -C vendor/ARSCLib checkout -q FETCH_HEAD
           # نسخ من أصناف أندرويد، النظام يوفرها
           rm -rf vendor/ARSCLib/src/main/java/android vendor/ARSCLib/src/main/java/org
+      - name: Signing key (same as the installed app)
+        env:
+          KEY_B64: ${{ secrets.KEY_B64 }}
+          PASS: ${{ secrets.KEY_PASS }}
+          HIT: ${{ steps.kc.outputs.cache-hit }}
+        run: |
+          K=~/.android/debug.keystore
+          if [ -n "$KEY_B64" ]; then
+            mkdir -p ~/.android; echo "$KEY_B64" | base64 -d > "$K"
+          elif [ "$HIT" = "true" ] && [ -n "$PASS" ]; then
+            # أول مرة: نطلع المفتاح القديم مشفّر حتى publish.sh يثبته بالأسرار
+            openssl enc -aes-256-cbc -pbkdf2 -pass env:PASS -in "$K" -out keybox.enc
+          else
+            echo "::error::المفتاح القديم ما موجود بالكاش، لا تمسح التطبيق ودز هذا الخطأ"; exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with: { name: keybox, path: keybox.enc, retention-days: 1, if-no-files-found: ignore }
       - run: gradle testDebugUnitTest assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with: { name: arabizer-apk, path: app/build/outputs/apk/debug/*.apk }

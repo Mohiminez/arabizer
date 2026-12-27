@@ -40,7 +40,14 @@ float sdBox(float2 p, float2 h, float r) {
 }
 
 float3 backdrop(float2 sp) {
-    return float3(uBackdrop.eval((uOrigin + sp) * uScale).rgb);
+    // زجاج مصنفر: معدل 9 عينات حول النقطة
+    float2 c = (uOrigin + sp) * uScale;
+    float3 sum = float3(uBackdrop.eval(c).rgb) * 2.0;
+    for (int i = 0; i < 8; i++) {
+        float a = float(i) * 0.7854;
+        sum += float3(uBackdrop.eval(c + float2(cos(a), sin(a)) * 5.0).rgb);
+    }
+    return sum / 10.0;
 }
 
 half4 main(float2 coord) {
@@ -58,9 +65,9 @@ half4 main(float2 coord) {
         sdBox(p + float2(0.0, 1.0), hs, r) - sdBox(p - float2(0.0, 1.0), hs, r));
     float2 n = normalize(g + float2(0.0001, 0.0001));
     float t = clamp(1.0 - depth / uDepth, 0.0, 1.0);
-    float k = t * t;
+    float k = 1.0 - sqrt(max(1.0 - t * t, 0.0)); // حافة محدبة مثل العدسة
     float2 local = p + hs;
-    float2 pos = local - n * (k * uDepth * 0.9);
+    float2 pos = local - n * (k * uDepth * 1.8);
     float cr = backdrop(pos - n * (k * uDisp)).r;
     float cg = backdrop(pos).g;
     float cb = backdrop(pos + n * (k * uDisp)).b;
@@ -73,7 +80,8 @@ half4 main(float2 coord) {
 
     float edge = clamp(1.0 - depth / uRim, 0.0, 1.0);
     float lit = clamp(0.5 + 0.5 * dot(n, normalize(float2(-0.6, -0.8))), 0.0, 1.0);
-    col += edge * edge * (0.15 + 0.85 * lit * lit) * 0.5;
+    float back = 1.0 - lit;
+    col += edge * edge * (0.12 + 0.75 * lit * lit + 0.45 * back * back * back) * 0.7;
     float band = clamp(1.0 - depth / (uRim * 7.0), 0.0, 1.0);
     col += band * band * 0.07 * (0.3 + lit);
     col -= edge * (1.0 - lit) * 0.05;
@@ -158,7 +166,7 @@ half4 main(float2 coord) {
             bg.getLocationInWindow(bgPos);
             Rect b = getBounds();
             float density = host.getResources().getDisplayMetrics().density;
-            float depth = Math.max(4f, Math.min(18f * density, Math.min(b.width(), b.height()) * 0.35f));
+            float depth = Math.max(4f, Math.min(26f * density, Math.min(b.width(), b.height()) * 0.45f));
             rs.setFloatUniform("uSize", b.width(), b.height());
             rs.setFloatUniform("uTopLeft", b.left, b.top);
             rs.setFloatUniform("uOrigin", hostPos[0] - bgPos[0] + b.left, hostPos[1] - bgPos[1] + b.top);
@@ -168,7 +176,7 @@ half4 main(float2 coord) {
             rs.setFloatUniform("uDisp", 3f * density);
             rs.setFloatUniform("uRim", Math.max(2f, 1.6f * density));
             rs.setFloatUniform("uSat", 1.5f);
-            rs.setFloatUniform("uTint", 0.04f, 0.06f, 0.13f, 0.34f);
+            rs.setFloatUniform("uTint", 0.05f, 0.07f, 0.16f, 0.26f);
             shaderPaint.setShader(rs);
             canvas.drawRect(b.left, b.top, b.right, b.bottom, shaderPaint);
             Ui.shaderState = 1;

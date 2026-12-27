@@ -109,11 +109,28 @@ final class Ui {
 
     static LinearLayout card(Context c, LinearLayout parent) {
         LinearLayout card = column(c);
-        card.setBackground(glass(c, 24));
+        card.setBackground(glass(c, 28));
         int pad = dp(c, 16);
         card.setPadding(pad, pad, pad, pad);
         add(parent, card, 12);
         return card;
+    }
+
+    /** كارت ينفتح وينطوي بالضغط على عنوانه. */
+    static void collapsible(LinearLayout card) {
+        if (card.getChildCount() < 2 || !(card.getChildAt(0) instanceof android.widget.TextView)) return;
+        android.widget.TextView title = (android.widget.TextView) card.getChildAt(0);
+        String name = title.getText().toString();
+        for (int i = 1; i < card.getChildCount(); i++) card.getChildAt(i).setVisibility(View.GONE);
+        title.setText(name + "  ▾");
+        title.setMinHeight(dp(card.getContext(), 40));
+        title.setOnClickListener(v -> {
+            boolean open = card.getChildAt(1).getVisibility() != View.VISIBLE;
+            for (int i = 1; i < card.getChildCount(); i++) {
+                card.getChildAt(i).setVisibility(open ? View.VISIBLE : View.GONE);
+            }
+            title.setText(name + (open ? "  ▴" : "  ▾"));
+        });
     }
 
     static void add(LinearLayout parent, View child, int top) {
