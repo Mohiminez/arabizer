@@ -48,15 +48,66 @@ final class Home {
                 row.addView(tile, p);
             }
             card.addView(row, at);
+            icon((Button) app, R.drawable.act_app);
+            icon((Button) file, R.drawable.act_file);
+            // المفاتيح تنطوي بكارت لحالها حتى تبقى الرئيسية نظيفة
+            LinearLayout options = Ui.card(home.getContext(), (LinearLayout) home);
+            Ui.text(options, "خيارات التعريب", 17, 0xFFFFFFFF);
+            while (card.getChildCount() > at + 1) {
+                View option = card.getChildAt(at + 1);
+                card.removeView(option);
+                options.addView(option);
+            }
+            Ui.collapsible(options);
+            home.removeView(options);
+            home.addView(options, home.indexOfChild(card) + 1);
+        }
+        for (int i = 0; i < home.getChildCount(); i++) {
+            View card = home.getChildAt(i);
+            if (card instanceof LinearLayout && find(card, "صحّح الترجمة", TextView.class) != null) {
+                Ui.collapsible((LinearLayout) card);
+            }
         }
         if (start != null && home instanceof LinearLayout) {
             LinearLayout top = new LinearLayout(home.getContext());
             top.setOrientation(LinearLayout.VERTICAL);
             Button big = Ui.button(top, "ترجم الشاشة\nألعاب ومانغا، بضغطة وحدة", true, start::performClick);
-            big.setTextSize(19);
+            big.setTextSize(20);
+            icon(big, R.drawable.act_screen);
             big.setMinHeight(Ui.dp(home.getContext(), 128));
+            android.content.Context c = home.getContext();
+            LinearLayout row = new LinearLayout(c);
+            tile(row, R.drawable.act_image, "ترجم صورة", () -> c.startActivity(
+                    new android.content.Intent(c, ShareActivity.class).putExtra("pick", true)));
+            tile(row, R.drawable.act_paste, "ترجم المنسوخ", () -> {
+                android.content.ClipData clip = c.getSystemService(android.content.ClipboardManager.class)
+                        .getPrimaryClip();
+                CharSequence text = clip == null || clip.getItemCount() == 0
+                        ? null : clip.getItemAt(0).coerceToText(c);
+                if (text == null || text.toString().trim().isEmpty()) {
+                    android.widget.Toast.makeText(c, "انسخ نص أولاً", android.widget.Toast.LENGTH_SHORT).show();
+                } else {
+                    c.startActivity(new android.content.Intent(c, ShareActivity.class)
+                            .putExtra(android.content.Intent.EXTRA_TEXT, text.toString()));
+                }
+            });
+            top.addView(row);
             home.addView(top, 0);
         }
+    }
+
+    private static void icon(Button b, int drawable) {
+        b.setCompoundDrawablesWithIntrinsicBounds(0, drawable, 0, 0);
+        b.setGravity(android.view.Gravity.CENTER);
+        b.setPadding(0, Ui.dp(b.getContext(), 12), 0, Ui.dp(b.getContext(), 8));
+    }
+
+    private static void tile(LinearLayout row, int drawable, String label, Runnable action) {
+        Button b = Ui.button(row, label, false, action);
+        icon(b, drawable);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(row.getContext(), 88), 1);
+        p.setMargins(0, Ui.dp(row.getContext(), 8), Ui.dp(row.getContext(), 8), Ui.dp(row.getContext(), 8));
+        b.setLayoutParams(p);
     }
 
     private static View find(View root, String text, Class<?> type) {

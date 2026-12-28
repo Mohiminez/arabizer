@@ -41,9 +41,28 @@ public class ShareActivity extends Activity {
         if (text == null) text = in.getCharSequenceExtra(Intent.EXTRA_TEXT);
         Uri image = in.getParcelableExtra(Intent.EXTRA_STREAM);
         String shared = text == null ? null : text.toString();
+        output = result;
+        if (in.getBooleanExtra("pick", false)) {
+            if (state == null) {
+                startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 1);
+            }
+        } else {
+            run(shared, image);
+        }
+    }
+
+    private TextView output;
+
+    @Override
+    protected void onActivityResult(int request, int code, Intent data) {
+        if (data == null || data.getData() == null) finish();
+        else run(null, data.getData());
+    }
+
+    private void run(String text, Uri image) {
         new Thread(() -> {
-            String out = translate(shared, image);
-            runOnUiThread(() -> result.setText(out));
+            String out = translate(text, image);
+            runOnUiThread(() -> output.setText(out));
         }).start();
     }
 

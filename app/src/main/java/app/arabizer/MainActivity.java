@@ -126,11 +126,11 @@ public class MainActivity extends Activity {
         header.setPadding(hp, hp, hp, hp);
                 ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_fg);
-        header.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+        header.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 60), Ui.dp(this, 60)));
         LinearLayout names = Ui.column(this);
         names.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
         TextView appName = Ui.title(names, "معرّب");
-        appName.setTextSize(22);
+        appName.setTextSize(28);
         engine = new TextView(this);
         engine.setTextColor(Color.WHITE);
         engine.setTextSize(12);
@@ -563,10 +563,6 @@ public class MainActivity extends Activity {
         toggle(lookCard, "زجاج بالانكسار", "glassfx", true, () -> {
             Ui.load(this);
             Ui.invalidateGlass();
-        });
-        toggle(lookCard, "حركة الخلفية والانتقالات", "motion", !GlassBackground.lowEnd(this), () -> {
-            Ui.load(this);
-            background.setRunning(Ui.motion);
         });
         toggle(lookCard, "اهتزاز خفيف عند الضغط", "haptics", true, () -> Ui.load(this));
 

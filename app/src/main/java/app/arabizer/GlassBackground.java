@@ -71,10 +71,6 @@ final class GlassBackground extends View {
         Ui.invalidateGlass();
     }
 
-    private static final float[][] ORBS = {
-            {0.90f, 0.20f, 0.17f}, {0.06f, 0.46f, 0.21f}, {0.82f, 0.68f, 0.14f}, {0.20f, 0.90f, 0.16f}};
-    private final Paint orb = new Paint(Paint.ANTI_ALIAS_FLAG);
-
     private void renderScene() {
         if (sceneCanvas == null) return;
         int sw = scene.getWidth(), sh = scene.getHeight();
@@ -87,15 +83,6 @@ final class GlassBackground extends View {
             sceneCanvas.translate(cx, cy);
             sceneCanvas.drawCircle(0, 0, radius[i], paints[i]);
             sceneCanvas.restore();
-        }
-        // كرات بحواف واضحة حتى يبين انكسار الزجاج
-        for (int i = 0; i < ORBS.length; i++) {
-            float[] o = ORBS[i];
-            float x = sw * o[0], y = sh * (o[1] + 0.025f * (float) Math.sin(t * 2 + i));
-            float r = sw * o[2];
-            orb.setShader(new LinearGradient(x - r, y - r, x + r, y + r,
-                    i % 2 == 0 ? Ui.ACCENT : 0xFF22D3EE, i % 2 == 0 ? 0xFFE879F9 : Ui.ACCENT2, Shader.TileMode.CLAMP));
-            sceneCanvas.drawCircle(x, y, r, orb);
         }
     }
 
@@ -113,19 +100,7 @@ final class GlassBackground extends View {
             stop();
             return;
         }
-        if (animator != null) return;
-        animator = ValueAnimator.ofFloat(0f, (float) (2 * Math.PI));
-        animator.setDuration(40000);
-        animator.setInterpolator(new LinearInterpolator());
-        animator.setRepeatCount(ValueAnimator.INFINITE);
-        animator.addUpdateListener(a -> {
-            t = (float) a.getAnimatedValue();
-            if (++frame % 3 != 0) return; // نحو 20 إطار بالثانية تكفي
-            renderScene();
-            invalidate();
-            Ui.invalidateGlass();
-        });
-        animator.start();
+        // الخلفية ثابتة دائماً: تحريكها كان يسبب وميض وسواد بالزجاج
     }
 
     private void stop() {
