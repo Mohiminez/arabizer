@@ -20,6 +20,18 @@ android {
         buildConfigField "String", "UPDATE_REPO", "\"${updateRepo}\""
     }
     externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt"; version "3.22.1" } }
+    // مفتاح توقيع ثابت من أسرار GitHub حتى التحديث ينثبت فوق القديم
+    if (System.getenv("KEY_FILE")) {
+        signingConfigs {
+            fixed {
+                storeFile file(System.getenv("KEY_FILE"))
+                storePassword System.getenv("KEY_PASS")
+                keyAlias "arabizer"
+                keyPassword System.getenv("KEY_PASS")
+            }
+        }
+        buildTypes { debug { signingConfig signingConfigs.fixed } }
+    }
     buildFeatures { buildConfig true }
     // ARSCLib من المصدر (ينزّله الـworkflow) حتى تطابق دواله الكود
     sourceSets {

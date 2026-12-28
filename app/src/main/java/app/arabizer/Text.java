@@ -122,6 +122,15 @@ final class Text {
         return new String(c);
     }
 
+    /** أخطاء القراءة الشائعة بخطوط الألعاب والمانغا: | بدل I، وصفر أو 1 وسط كلمة. */
+    static String fixOcr(String s) {
+        return s.replaceAll("(?<![\\p{L}\\p{N}|])\\|(?=$|[ '’])", "I")
+                .replaceAll("(?<=\\p{Lu})0(?=\\p{Lu})", "O")
+                .replaceAll("(?<=\\p{Ll})0(?=\\p{Ll})", "o")
+                .replaceAll("(?<=\\p{Ll})1(?=\\p{Ll})", "l")
+                .replaceAll(" +([!?,.])(?=$|[ !?.])", "$1");
+    }
+
     static String offline(String text, boolean english, Plain engine) throws Exception {
         Plain smart = english ? part -> {
             String known = Glossary.lookup(part);

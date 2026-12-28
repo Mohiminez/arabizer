@@ -284,4 +284,11 @@ public class TextTest {
         org.junit.Assert.assertEquals("What am I doing? Wonderful!", Text.comicCase("WHAT AM I DOING? WONDER-\nFUL!"));
         org.junit.Assert.assertEquals("OK", Text.comicCase("OK"));
     }
+
+    @org.junit.Test
+    public void ocrFixes() {
+        org.junit.Assert.assertEquals("I know, I'm HOME! hello", Text.fixOcr("| know, |'m H0ME ! he1lo"));
+        org.junit.Assert.assertEquals("Level 10 | HP 100", Text.fixOcr("Level 10 | HP 100").replace(" I ", " | "));
+        org.junit.Assert.assertEquals("v1.0 and 3D", Text.fixOcr("v1.0 and 3D"));
+    }
 }

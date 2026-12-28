@@ -83,7 +83,7 @@ final class UpdateCheck {
 
     private static Info fetch(String repo) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(
-                "https://api.github.com/repos/" + repo + "/releases/latest").openConnection();
+                "https://api.github.com/repos/" + repo + "/releases?per_page=15").openConnection();
         c.setConnectTimeout(10000);
         c.setReadTimeout(15000);
         c.setRequestProperty("Accept", "application/vnd.github+json");
@@ -94,7 +94,16 @@ final class UpdateCheck {
             try (Scanner s = new Scanner(c.getInputStream(), "UTF-8").useDelimiter("\\A")) {
                 body = s.hasNext() ? s.next() : "";
             }
-            JSONObject json = new JSONObject(body);
+            // أحدث إصدار حقيقي: نتجاهل الجسر v0.99.0 والأرقام القديمة الغلط
+            JSONArray all = new JSONArray(body);
+            JSONObject json = null;
+            for (int i = 0; i < all.length() && json == null; i++) {
+                JSONObject r = all.getJSONObject(i);
+                String tag = r.optString("tag_name");
+                if (tag.startsWith("v0.") && !tag.equals("v0.99.0")
+                        && !r.optBoolean("draft") && !r.optBoolean("prerelease")) json = r;
+            }
+            if (json == null) return null;
             Info info = new Info();
             info.tag = json.optString("tag_name");
             info.notes = json.optString("body");

@@ -37,7 +37,10 @@ final class GoogleEngine implements Engine {
     @Override
     public List<String> translate(List<String> texts) throws Exception {
         List<Future<String>> jobs = new ArrayList<>();
-        for (String text : texts) jobs.add(pool.submit(() -> one(text)));
+        java.util.Map<String, Future<String>> same = new java.util.HashMap<>();
+        for (String text : texts) { // النص المكرر ينطلب مرة وحدة
+            jobs.add(same.computeIfAbsent(text, k -> pool.submit(() -> one(k))));
+        }
         List<String> out = new ArrayList<>();
         for (int i = 0; i < texts.size(); i++) {
             String text = texts.get(i), t = jobs.get(i).get();

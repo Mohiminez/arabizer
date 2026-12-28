@@ -360,6 +360,7 @@ public class MainActivity extends Activity {
         Ui.title(how, "شلون تشتغل؟");
         Ui.text(how, "ضغطة على زر ع: تترجم كل الشاشة\n✋ ضغطة مطولة: ارسم مربع على الحوار ويتترجم تلقائياً\n"
                 + "الإيقاف من هنا أو من الإشعار", 15, Color.WHITE);
+        toggle(how, "وضع السرعة (يتجاهل الخط الصغير جداً)", "fast", false);
         toggle(how, "وضع المانغا والكوميك", "manga", false);
         toggle(how, "رؤية Gemini للمانغا (يحتاج مفتاح)", "pagevision", true);
         toggle(how, "ترجمة تلقائية عند قلب الصفحة", "autopage", false);
@@ -422,6 +423,23 @@ public class MainActivity extends Activity {
             note.setText("انضافت ✓ (عدد الكلمات " + words.size() + ")");
         });
         Ui.button(card, "اعرض وامسح", false, this::showDictionary);
+        Ui.button(card, "سجل ترجمات الشاشة", false, this::showLog);
+    }
+
+    private void showLog() {
+        StringBuilder all = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e
+                : JobService.load(new java.io.File(getFilesDir(), "overlay-memory.json")).entrySet()) {
+            all.append(e.getKey()).append("\n← ").append(e.getValue()).append("\n\n");
+        }
+        TextView view = new TextView(this);
+        view.setText(all.length() == 0 ? "السجل ينحفظ بعد ما توقف الزر العائم" : all.toString());
+        view.setTextIsSelectable(true);
+        view.setPadding(40, 30, 40, 30);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(view);
+        new android.app.AlertDialog.Builder(this).setTitle("سجل الترجمات").setView(scroll)
+                .setPositiveButton("سدّ", null).show();
     }
 
     private void showDictionary() {

@@ -61,6 +61,9 @@ final class Ocr {
     }
 
     private boolean boost;
+    private boolean fast;
+
+    void setFast(boolean on) { fast = on; }
     private final java.util.Set<Integer> useful = new java.util.HashSet<>();
     private int reads;
 
@@ -117,7 +120,7 @@ final class Ocr {
             for (Block b : pass(part, 1f)) {
                 all.add(new Block(b.text, new Rect(b.box.left, b.box.top + t[0], b.box.right, b.box.bottom + t[0])));
             }
-            if (boost) {
+            if (boost && !fast) {
                 float k = boostScale(part.getWidth(), part.getHeight());
                 if (k > 1.2f) {
                     try {
@@ -137,7 +140,7 @@ final class Ocr {
         }
         List<Block> found = dedupe(all);
         if (boost) {
-            reread(shot, found);
+            if (!fast) reread(shot, found);
             found = byBubble(shot, found);
         }
         return merge(found);
@@ -236,7 +239,7 @@ final class Ocr {
                 Rect r = new Rect(b.getBoundingBox());
                 if (k != 1f) r = new Rect(Math.round(r.left / k), Math.round(r.top / k),
                         Math.round(r.right / k), Math.round(r.bottom / k));
-                all.add(new Block(text, r));
+                all.add(new Block(Text.fixOcr(text), r));
                 useful.add(ran.get(i));
             }
         }
