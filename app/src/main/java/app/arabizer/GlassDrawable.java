@@ -176,7 +176,7 @@ half4 main(float2 coord) {
             rs.setFloatUniform("uDisp", 3f * density);
             rs.setFloatUniform("uRim", Math.max(2f, 1.6f * density));
             rs.setFloatUniform("uSat", 1.5f);
-            rs.setFloatUniform("uTint", 0.05f, 0.07f, 0.16f, 0.26f);
+            rs.setFloatUniform("uTint", 0.55f, 0.62f, 0.85f, 0.10f);
             shaderPaint.setShader(rs);
             canvas.drawRect(b.left, b.top, b.right, b.bottom, shaderPaint);
             Ui.shaderState = 1;

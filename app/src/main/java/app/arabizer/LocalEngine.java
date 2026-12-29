@@ -30,7 +30,7 @@ final class LocalEngine implements Engine {
     }
 
     private String ask(String text) {
-        String r = Llama.ask(context, "Translate into natural Arabic. It is game, app or comic text. "
+        String r = Llama.ask(context, "Translate into natural Arabic. It is game, app or comic text. Expand abbreviations and translate their meaning. "
                 + "Reply with the translation only.\n\n" + text);
         // رد بلا حروف عربية يعني النموذج ما ترجم
         return r != null && r.codePoints().anyMatch(x -> x >= 0x600 && x <= 0x6FF) ? r : null;

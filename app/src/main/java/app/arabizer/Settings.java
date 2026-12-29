@@ -28,6 +28,11 @@ final class Settings {
 
     /** Gemini إذا أكو مفتاح، وإلا Google أونلاين (إذا مفعّل)، وإلا المترجم الأوفلاين. */
     static Engine engine(Context c) {
+        try (java.io.InputStream list = c.getAssets().open("sms.csv")) {
+            Sms.load(list);
+        } catch (java.io.IOException ignored) {
+            // القائمة ما انضافت وقت البناء: نكمل بدونها
+        }
         Glossary.setUser(JobService.load(dictionary(c)));
         String key = of(c).getString("key", "").trim();
         Engine offline = new MlKitEngine(language(c));

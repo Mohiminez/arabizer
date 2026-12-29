@@ -291,4 +291,37 @@ public class TextTest {
         org.junit.Assert.assertEquals("Level 10 | HP 100", Text.fixOcr("Level 10 | HP 100").replace(" I ", " | "));
         org.junit.Assert.assertEquals("v1.0 and 3D", Text.fixOcr("v1.0 and 3D"));
     }
+
+    @org.junit.Test
+    public void abbreviations() {
+        org.junit.Assert.assertEquals("الصحة 30/100", Abbrev.translate("HP 30/100"));
+        org.junit.Assert.assertEquals("المستوى 5", Abbrev.translate("Lv. 5"));
+        org.junit.Assert.assertEquals("الهجوم +12%", Abbrev.translate("ATK: +12%"));
+        org.junit.Assert.assertNull(Abbrev.translate("no"));
+        org.junit.Assert.assertNull(Abbrev.translate("Run 5"));
+        org.junit.Assert.assertEquals("I do not know, by the way", Slang.expand("idk, btw"));
+    }
+
+    @org.junit.Test
+    public void mangaShortForms() {
+        org.junit.Assert.assertEquals("بووم!", Abbrev.translate("BOOOOM!!"));
+        org.junit.Assert.assertEquals("دب", Abbrev.translate("THUD"));
+        org.junit.Assert.assertNull(Abbrev.translate("boom"));
+        org.junit.Assert.assertEquals("Doctor Kim and Mister Lee, Teacher!", Slang.expand("Dr. Kim and Mr. Lee, Sensei!"));
+    }
+
+    @org.junit.Test
+    public void unknownAbbreviations() {
+        org.junit.Assert.assertEquals("إف بي آي", Abbrev.translate("F.B.I."));
+        org.junit.Assert.assertEquals("إكس كي سي دي", Abbrev.translate("XKCD"));
+        org.junit.Assert.assertNull(Abbrev.translate("PLAY"));
+        org.junit.Assert.assertEquals("الصحة", Abbrev.translate("HP"));
+    }
+
+    @org.junit.Test
+    public void readyMadeList() throws Exception {
+        Sms.load(new java.io.ByteArrayInputStream(("Abbreviation,Expansion,IsWord\n"
+                + "AFAIK,As far as I know,False\nA/S/L,\"Age, sex\",False\nACE,cigarette,True\n").getBytes("UTF-8")));
+        org.junit.Assert.assertEquals("As far as I know the ace won", Sms.expand("afaik the ace won"));
+    }
 }

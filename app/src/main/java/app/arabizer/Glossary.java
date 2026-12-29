@@ -80,6 +80,8 @@ final class Glossary {
     static String lookup(String text) {
         String own = user(text);
         if (own != null) return own;
+        String short_ = Abbrev.translate(text);
+        if (short_ != null) return short_;
         int end = text.length();
         while (end > 0 && ":.!?…".indexOf(text.charAt(end - 1)) >= 0) end--;
         String found = WORDS.get(text.substring(0, end).trim().replaceAll("\\s+", " ")

@@ -677,6 +677,8 @@ public class OverlayService extends Service {
             List<String> texts = new ArrayList<>();
             List<Integer> colors = new ArrayList<>();
             recognizer.setFast(Settings.of(this).getBoolean("fast", false));
+            recognizer.setFinder(Settings.of(this).getBoolean("smart", false)
+                    ? page -> Detector.find(this, page) : null);
             recognizer.setBoost(Settings.of(this).getBoolean("manga", false)
                     || Settings.of(this).getBoolean("autopage", false));
             long t0 = System.currentTimeMillis();

@@ -31,4 +31,4 @@
 انظر [PRIVACY.md](PRIVACY.md). الأمان: [SECURITY.md](SECURITY.md). المساهمة: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## التراخيص
-MIT — انظر [LICENSE](LICENSE) و[NOTICE](NOTICE.md) للمكتبات والخطوط.
+GPL-3.0 — انظر [LICENSE](LICENSE) و[NOTICE](NOTICE.md) للمكتبات والخطوط.

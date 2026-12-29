@@ -62,6 +62,9 @@ final class Ocr {
 
     private boolean boost;
     private boolean fast;
+    private java.util.function.Function<Bitmap, List<int[]>> finder;
+
+    void setFinder(java.util.function.Function<Bitmap, List<int[]>> f) { finder = f; }
 
     void setFast(boolean on) { fast = on; }
     private final java.util.Set<Integer> useful = new java.util.HashSet<>();
@@ -147,7 +150,7 @@ final class Ocr {
     }
 
     /** السطور اللي بنفس الفقاعة تصير جملة وحدة (الياباني العمودي من اليمين لليسار). */
-    private static List<Block> byBubble(Bitmap shot, List<Block> blocks) {
+    private List<Block> byBubble(Bitmap shot, List<Block> blocks) {
         float k = Math.min(1f, 600f / shot.getWidth());
         int w = Math.round(shot.getWidth() * k), h = Math.round(shot.getHeight() * k);
         int[] px = new int[w * h];
@@ -159,6 +162,16 @@ final class Ocr {
         boolean[] dark = new boolean[px.length];
         for (int i = 0; i < px.length; i++) dark[i] = ((px[i] >> 8) & 0xff) < 45;
         bubbles.addAll(Bubbles.find(dark, w, h)); // فقاعات سوداء بخط أبيض
+        if (finder != null) { // الكاشف الذكي يحل محل البسيط إذا لگى شي
+            List<int[]> smart = finder.apply(shot);
+            if (!smart.isEmpty()) {
+                bubbles.clear();
+                for (int[] r : smart) {
+                    bubbles.add(new int[]{Math.round(r[0] * k), Math.round(r[1] * k),
+                            Math.round(r[2] * k), Math.round(r[3] * k)});
+                }
+            }
+        }
         for (int[] bubble : bubbles) {
             List<Block> in = new ArrayList<>();
             for (Block b : rest) {

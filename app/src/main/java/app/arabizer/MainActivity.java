@@ -169,7 +169,7 @@ public class MainActivity extends Activity {
         UpdateWorker.schedule(this);
 
         LinearLayout tabs = new LinearLayout(this);
-        tabs.setBackground(Ui.glass(this, 20));
+        tabs.setBackground(Ui.glass(this, 40)); // شريط كبسولة
         tabs.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         FrameLayout pages = new FrameLayout(this);
         root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -241,7 +241,13 @@ public class MainActivity extends Activity {
                         boolean animate) {
         for (int i = 0; i < 3; i++) {
             scrolls[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
-            chips[i].setBackground(i == index ? Ui.glassGradient(this, 16) : null);
+            chips[i].setBackground(i == index ? Ui.glassGradient(this, 34) : null);
+            if (i == index) { // عدسة "سائلة" تتمدد وترجع
+                chips[i].setScaleX(0.7f);
+                chips[i].setScaleY(0.85f);
+                chips[i].animate().scaleX(1f).scaleY(1f).setDuration(420)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f));
+            }
             chips[i].setTypeface(null, i == index ? android.graphics.Typeface.BOLD
                     : android.graphics.Typeface.NORMAL);
         }
@@ -360,6 +366,9 @@ public class MainActivity extends Activity {
         Ui.title(how, "شلون تشتغل؟");
         Ui.text(how, "ضغطة على زر ع: تترجم كل الشاشة\n✋ ضغطة مطولة: ارسم مربع على الحوار ويتترجم تلقائياً\n"
                 + "الإيقاف من هنا أو من الإشعار", 15, Color.WHITE);
+        toggle(how, "كاشف المانغا الذكي (أدق وأبطأ)", "smart", false);
+        Ui.button(how, "نزّل الكاشف (95MB)", false, () -> android.widget.Toast.makeText(
+                this, Detector.download(getApplicationContext()), android.widget.Toast.LENGTH_LONG).show());
         toggle(how, "وضع السرعة (يتجاهل الخط الصغير جداً)", "fast", false);
         toggle(how, "وضع المانغا والكوميك", "manga", false);
         toggle(how, "رؤية Gemini للمانغا (يحتاج مفتاح)", "pagevision", true);

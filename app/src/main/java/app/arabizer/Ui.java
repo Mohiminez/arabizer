@@ -109,7 +109,7 @@ final class Ui {
 
     static LinearLayout card(Context c, LinearLayout parent) {
         LinearLayout card = column(c);
-        card.setBackground(glass(c, 28));
+        card.setBackground(glass(c, 34)); // زوايا كبيرة مثل آيفون
         int pad = dp(c, 16);
         card.setPadding(pad, pad, pad, pad);
         add(parent, card, 12);
@@ -234,7 +234,7 @@ final class Ui {
         b.setStateListAnimator(null);
         b.setMinHeight(dp(c, 52));
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF),
-                primary ? glassGradient(c, 16) : glass(c, 16), round(c, 0xFFFFFFFF, 16)));
+                primary ? glassGradient(c, 28) : glass(c, 28), round(c, 0xFFFFFFFF, 28)));
         feel(b);
         b.setOnClickListener(v -> {
             tick(v);

@@ -15,6 +15,14 @@ final class Slang {
         {"yeah", "yes"}, {"yep", "yes"}, {"nope", "no"}, {"whatcha", "what are you"},
         {"gotcha", "I understand"}, {"betcha", "I bet you"}, {"shoulda", "should have"},
         {"coulda", "could have"}, {"woulda", "would have"}, {"til", "until"}, {"em", "them"},
+        // ألقاب ورتب بالمانغا والكوميك
+        {"mr.", "Mister"}, {"mrs.", "Missus"}, {"ms.", "Miss"}, {"dr.", "Doctor"}, {"prof.", "Professor"},
+        {"sgt.", "Sergeant"}, {"lt.", "Lieutenant"}, {"capt.", "Captain"}, {"col.", "Colonel"},
+        {"gen.", "General"}, {"jr.", "Junior"}, {"sr.", "Senior"}, {"vs.", "versus"},
+        {"senpai", "senior"}, {"sensei", "teacher"}, {"onii-chan", "big brother"}, {"onee-chan", "big sister"},
+        {"brb", "be right back"}, {"idk", "I do not know"}, {"btw", "by the way"}, {"omg", "oh my god"},
+        {"thx", "thanks"}, {"pls", "please"}, {"plz", "please"}, {"rn", "right now"}, {"imo", "in my opinion"},
+        {"tbh", "to be honest"}, {"nvm", "never mind"}, {"ikr", "I know, right"},
     };
 
     // تنبني مرة وحدة بدل كل نص
@@ -41,7 +49,7 @@ final class Slang {
             }
             s = m.appendTail(out).toString();
         }
-        // "doin'" -> "doing"
-        return s.replaceAll("(?<=\\p{L}{2}in)'(?!\\p{L})", "g");
+        // "doin'" -> "doing"، وبعدها القائمة الجاهزة
+        return Sms.expand(s).replaceAll("(?<=\\p{L}{2}in)'(?!\\p{L})", "g");
     }
 }

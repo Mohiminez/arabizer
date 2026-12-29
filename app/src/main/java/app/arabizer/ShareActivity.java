@@ -91,6 +91,7 @@ public class ShareActivity extends Activity {
                 }
                 ocr = Ocr.create(Settings.language(this));
                 ocr.setBoost(true);
+                if (Settings.of(this).getBoolean("smart", false)) ocr.setFinder(p -> Detector.find(this, p));
                 for (Ocr.Block b : ocr.read(page)) parts.add(b.text);
             }
             if (parts.isEmpty()) return "ما لگيت نص";

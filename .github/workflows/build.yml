@@ -14,6 +14,12 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
+      - name: Fetch abbreviation list (Apache-2.0)
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fsSL --retry 3 -o app/src/main/assets/sms.csv \
+            https://huggingface.co/datasets/willwade/txt-sms-abbreviations/resolve/main/sms.csv \
+            || echo "::warning::قائمة الاختصارات ما نزلت، التطبيق ينبني بدونها"
       - name: Fetch ARSCLib source (pinned commit)
         run: |
           git init -q vendor/ARSCLib
